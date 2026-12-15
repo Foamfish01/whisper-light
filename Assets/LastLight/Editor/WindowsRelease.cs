@@ -8,12 +8,12 @@ namespace WhisperLight.Editor
 {
     public static class WindowsRelease
     {
-        [MenuItem("Whisper Light/Build Windows x64")]
+        [MenuItem("掬月归山/Build Windows x64")]
         public static void Build()
         {
             const string scene = "Assets/LastLight/Scenes/LastLight.unity";
-            const string folder = "Builds/Whisper-Light-Windows-x64";
-            string path = Path.GetFullPath(Path.Combine(folder, "Whisper Light.exe"));
+            const string folder = "Builds/JuYueGuiShan-Windows-x64";
+            string path = Path.GetFullPath(Path.Combine(folder, "掬月归山.exe"));
             if (!File.Exists(scene)) throw new FileNotFoundException(scene);
             Directory.CreateDirectory(folder);
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;

@@ -7,7 +7,7 @@ namespace LastLight
     [DisallowMultipleComponent]
     public sealed partial class LastLightInterface : MonoBehaviour
     {
-        private enum Page { Play, Pause, Options, Backpack, Credits, Title, Slots, Craft, DeleteSlot, Routes, Senses, Atlas }
+        private enum Page { Play, Pause, Options, Backpack, Credits, Title, Slots, Craft, DeleteSlot, Routes, Senses, Atlas, Prologue }
         private static readonly string[] IconNames = { "", "old-lantern", "hatchet", "hammer", "wood-pile", "stone-pile", "glow-shard", "campfire-kit", "hanging-lamp-kit", "beacon-kit" };
         private static readonly KeyCode[] NumberKeys = { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4,
             KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7, KeyCode.Alpha8 };
@@ -69,8 +69,11 @@ namespace LastLight
             var root = new GameObject("Last Light HUD", typeof(Canvas), typeof(GraphicRaycaster));
             root.transform.SetParent(transform, false);
             var canvas = root.GetComponent<Canvas>();
+            uiCanvas = canvas;
+            RestoreDisplaySize();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 30;
+            InitMoon();
             left = BuildDisplay(root.transform);
             right = BuildDisplay(root.transform);
             UpdateLayout();
@@ -126,6 +129,7 @@ namespace LastLight
 
         internal bool HandleInput()
         {
+            if(page==Page.Prologue) { ReadStoryInput(); return true; }
             float horizontal=Input.GetAxisRaw("LLTasksX");
             bool taskTap=!horizontalLatched && Mathf.Abs(horizontal)>.55f && Mathf.Abs(Input.GetAxisRaw("LLGestureY"))<.5f;
             horizontalLatched=Mathf.Abs(horizontal)>.32f;
@@ -279,8 +283,9 @@ namespace LastLight
             }
             else if (page == Page.Options)
             {
-                focus = Mathf.Clamp(focus - delta.y, 0, Options.Labels.Length);
-                if (focus < Options.Labels.Length && delta.x != 0)
+                focus = Mathf.Clamp(focus - delta.y, 0, OptionsBack);
+                if (focus == ResolutionRow && delta.x != 0) StepResolution(delta.x);
+                else if (focus < Options.Labels.Length && delta.x != 0)
                     ChangeOption(focus, Options[focus] + Options.Step(focus) * delta.x);
             }
             else if (page == Page.Senses) focus=Mathf.Clamp(focus-delta.y,0,left.SenseButtons.Length-1);
@@ -323,7 +328,8 @@ namespace LastLight
                     }
                     return;
                 case Page.Options:
-                    if (index == Options.Labels.Length) GoBack();
+                    if (index == OptionsBack) GoBack();
+                    else if (index == ResolutionRow) StepResolution(1);
                     else if (index == LastLightOptions.CompassIndex) ChangeOption(index, Options.Compass ? 0f : 1f);
                     else if (index == LastLightOptions.MotionBlurIndex) ChangeOption(index, Options.MotionBlur ? 0f : 1f);
                     return;
@@ -388,10 +394,12 @@ namespace LastLight
         private void LateUpdate()
         {
             if (!player) return;
+            ConfirmDisplaySize();
             UpdateLayout();
             bool changed = inventoryVersion != inventory.Version;
             if (changed) inventoryVersion = inventory.Version;
             TickArt();
+            TickMoon();
             AdvanceReading();
             UpdateHud(left, changed);
             if (player.stereo) UpdateHud(right, changed);
@@ -427,7 +435,16 @@ namespace LastLight
 
             float width = layoutWidth / (stereoLayout ? 2f : 1f);
             float scale = Mathf.Min(width / 960f, layoutHeight / 540f);
+            // Generate dynamic glyphs at the final screen density. Counter-scale
+            // the eye layouts so HUD anchors, raycasts and world markers stay put.
+            float density = Mathf.Clamp(Mathf.Ceil(scale * 1.25f), 2f, 4f);
+            if (!Mathf.Approximately(uiCanvas.scaleFactor, density))
+            {
+                uiCanvas.scaleFactor = density;
+                foreach (var label in uiCanvas.GetComponentsInChildren<Text>(true)) label.SetAllDirty();
+            }
             Fit(left, width, scale, guiScale);
+            if (page==Page.Options) { DrawDisplayChoice(left); DrawDisplayChoice(right); }
             if (stereoLayout) Fit(right, width, scale, guiScale);
         }
 
@@ -435,7 +452,8 @@ namespace LastLight
         {
             if (scale <= 0) return;
             float fitted = scale * (guiScale / LastLightOptions.MaxGuiScale);
-            display.Layout.localScale = new Vector3(fitted, fitted, 1);
+            float local = fitted / uiCanvas.scaleFactor;
+            display.Layout.localScale = new Vector3(local, local, 1);
             // Keep the scaled layout bounds aligned with the viewport edges.
             display.Layout.sizeDelta = new Vector2(width / fitted, Screen.height / fitted);
             // Lens edges are unreliable on the split display. Keep the inventory and status
@@ -462,6 +480,7 @@ namespace LastLight
         {
             if (saveOptions) PlayerPrefs.Save();
             ReleaseArt();
+            if(moonInk) Destroy(moonInk);
             AudioListener.volume = cachedVolume;
             foreach (Sprite icon in icons) if (icon) Destroy(icon);
             if (woodGlyph) Destroy(woodGlyph);

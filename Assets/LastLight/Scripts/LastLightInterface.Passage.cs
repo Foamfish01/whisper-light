@@ -45,7 +45,7 @@ namespace LastLight
                 d.HudOpacity.alpha=!active ? 1 : 1-Mathf.SmoothStep(0,1,Mathf.Clamp01(cover*4));
                 if(!active)return;
                 d.Veil.color=passageInk ? Color.white : new Color(.025f,.052f,.082f,cover);
-                d.Verse.text=fallen ? "风吹灭了灯，山谷还记得你。" : "山谷初醒，灯火可亲。";
+                d.Verse.text=fallen ? "风吹灭了灯，山谷还记得你。" : "掬一捧月色，归还人间。";
                 d.Verse.color=new Color(1,.90f,.69f,letters);
                 d.Verse.rectTransform.anchoredPosition=Vector2.down*(60-8*Ease(0,player.PassageDuration));
             }

@@ -12,9 +12,9 @@ namespace LastLight
         private static readonly string[] BellKeys={"蓝灯","青灯","金灯"};
         private static readonly string[] BellNotes={"glade_note0","glade_note1","glade_note2"};
         private static readonly string[] AwayLines={
-            "船回来了。篮里的贝壳给你。",
-            "山上无雾，今晚能数清七颗星。",
-            "潮退了。你修的钟还走得准。"
+            "空船靠岸，舱里盛着半轮月亮。",
+            "山上雾散了。你点的灯，像极了那晚的星火。",
+            "退潮时，我看见守灯人的影子走过水面。"
         };
         private bool rehearsing, listening;
         private float beatAt, refrainAt=-100, glowAt=-100;

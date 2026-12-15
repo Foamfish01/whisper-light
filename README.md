@@ -1,10 +1,18 @@
-# 光栖 · Whisper Light
+# 掬月归山
 
-**[下载 Windows 64 位免安装版（1.0.0）](https://github.com/Foamfish01/whisper-light/releases/download/v1.0.0/Whisper-Light-1.0.0-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/Foamfish01/whisper-light/releases/tag/v1.0.0)　·　[玩家手册](Docs/游戏说明书.md)　·　[可选体感设备](Hardware/README.md)
+> 今夜山中无月。若你在水里见到它，烦请捎它回来。
 
-在瞭望塔醒来时，窗外的雾把山谷分成了几座孤岛。带上提灯下楼，循着路边的冷光找回物资，或先听听厨房电台里的来信。雾散之后，点亮的灯会留在原地，照亮下一次回家的路。
+**[下载 Windows 64 位免安装版（1.0.1）](https://github.com/Foamfish01/whisper-light/releases/download/v1.0.1/JuYueGuiShan-1.0.1-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/Foamfish01/whisper-light/releases/tag/v1.0.1)　·　[玩家手册](Docs/游戏说明书.md)　·　[可选体感设备](Hardware/README.md)
 
-![瞭望塔里的第一天](Docs/Images/tower.png)
+![掬月归山主菜单](Docs/Images/title.png)
+
+很久以前，月亮坠落过一次。那夜星火散入群山，草木得灵，鸟兽成形，唯有人间从此长夜。人们筑起高塔，以灯火代替月亮。后来，最后一位守灯人也消失了。
+
+你在陌生的塔屋醒来。循着那封无名信，去雾中找回月亮的下落。提灯走过林路，点亮湖岸的废塔，或在三处驿站读一读山里人的家书。这是一款单人第一人称探索游戏，可以戴上双目眼镜，用转头寻找目标，握拳蓄光，张手施放。普通显示器上用键鼠或手柄也能游玩。
+
+新游戏会播放六幕序章。左键、空格、回车或手柄 A 翻页，右键、Esc 或手柄 B 跳过。主菜单可重温，读取已有存档会直接回到游戏。序章画面实时绘制，主题曲[《月下归山》](Assets/LastLight/Resources/MoonScore/MoonHome.wav)在进入塔屋时渐隐。
+
+![序章里的灯塔](Docs/Images/moon.png)
 
 ## 开始游戏
 
@@ -13,11 +21,15 @@
 | 设备 | 双击启动 | 画面 |
 | --- | --- | --- |
 | 普通显示器 | **Play-Desktop.cmd** | 单画面，不自动启动体感 |
-| 左右分屏眼镜 | **Whisper Light.exe** | 主菜单起显示双目，有配套程序时自动检测头姿 |
+| 左右分屏眼镜 | **掬月归山.exe** | 主菜单起显示双目，有配套程序时自动检测头姿 |
 
 两种入口都能用 **F3** 切换画面。没有体感设备时用鼠标或右摇杆观察。按 **Alt + Enter** 切换窗口和全屏。首次游玩选「新存档」，再选一个空位。后续从「读取存档」继续。
 
+「设置 → 分辨率」可以切换 1280 × 720、1600 × 900、1920 × 1080、2560 × 1440、3840 × 2160 和屏幕原生尺寸。只列出能放下的选项。鼠标点左右箭头，手柄用左摇杆左右切换，A 切到下一档。双目显示的是两眼合计的画面尺寸。
+
 ## 从塔屋出发
+
+![瞭望塔里的第一天](Docs/Images/tower.png)
 
 1. **听电台**　厨房里可以接取委托。想先走主线，按 K 让罗盘指向林路物资箱。
 2. **点亮小路**　主手提灯时按住右扳机，听到蓄满提示后松开。蓄光会在落点留下余辉。把灯换到副手，主手就能采集木材和石料。
@@ -37,18 +49,20 @@
 
 ![左右双目模式的暂停页](Docs/Images/recenter.png)
 
+[双目序章截图](Docs/Images/opening.png)　·　[分辨率设置截图](Docs/Images/settings.png)
+
 ## 从源码运行
 
 工程使用 **Unity 2022.3.62f3c1**。克隆或完整解压源码，在 Unity Hub 添加仓库根目录。首次打开会导入场景、地形、声音与贴图，并解析 Unity 包，可能需要联网和几分钟时间。
 
 1. 打开 [LastLight.unity](Assets/LastLight/Scenes/LastLight.unity)，点击 Play。正式场景已保存，无需运行旧版原型地图生成器。
 2. [游戏逻辑](Assets/LastLight/Scripts/) 与 [资源](Assets/LastLight/Resources/) 位于 Assets/LastLight。地图及环境位于 Assets/LookoutTower 和 Assets/ANGRY MESH。
-3. 安装 Windows Build Support 后，执行 **Whisper Light → Build Windows x64**。成品位于 Builds/Whisper-Light-Windows-x64/。启动脚本、说明和许可文件由构建步骤自动复制。
+3. 安装 Windows Build Support 后，执行 **掬月归山 → Build Windows x64**。成品位于 Builds/JuYueGuiShan-Windows-x64/。启动脚本、说明和许可文件由构建步骤自动复制。
 
 GitHub 自动生成的 Source code 压缩包用于开发。只想游玩时，请选择上方的 Windows 免安装包。
 
 ## 存档与许可
 
-Windows 存档保存在 %USERPROFILE%\AppData\LocalLow\DefaultCompany\Whisper Light。升级时把新版本解压到独立目录，避免同时运行两个实例写入同一档位。
+为兼容 1.0.0，Windows 存档和设置保留原来的内部标识。存档保存在 %USERPROFILE%\AppData\LocalLow\DefaultCompany\Whisper Light。升级时把新版本解压到独立目录，避免同时运行两个实例写入同一档位。
 
 自研源码沿用 [MIT](LICENSE)。第三方文件保留[随附许可](THIRD_PARTY_NOTICES.md)，不随自研代码改用 MIT。

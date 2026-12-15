@@ -142,7 +142,8 @@ namespace LastLight
             {
                 if (index <= 1) OpenSaveSlots(index == 0);
                 else if (index == 2) { optionsHome = Page.Title; Show(Page.Options); }
-                else if (index == 3) Application.Quit();
+                else if (index == 3) BeginStory(true);
+                else if (index == 4) Application.Quit();
             }
             else if (page == Page.Slots)
             {
@@ -157,8 +158,8 @@ namespace LastLight
                 }
                 else if (availableSlots[index] && player.StartProgressSlot(index, !creatingSlot))
                 {
-                    Show(Page.Play);
-                    player.BeginPassage(false);
+                    if (creatingSlot) BeginStory(false);
+                    else EnterValley();
                 }
                 else { menuStatus = "这个档位暂时无法使用"; RefreshMenu(); }
             }

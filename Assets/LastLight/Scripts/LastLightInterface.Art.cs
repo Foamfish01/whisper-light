@@ -88,7 +88,7 @@ namespace LastLight
         private void Emboss(Transform panel,string name,Text heading,float width)
         {
             Typeset(heading);
-            if(name=="山谷舆图" || name=="光  栖")return;
+            if(name=="山谷舆图" || name==GameTitle)return;
             if(name=="已暂停"){heading.rectTransform.anchoredPosition=new Vector2(135,-38);return;}
             heading.rectTransform.anchoredPosition=Vector2.down*33;
             float span=Mathf.Min(width*.39f,name=="归火"?172:135f);
@@ -102,7 +102,7 @@ namespace LastLight
 
         private void BuildEvening(Display d)
         {
-            var title=Window(d,Page.Title,"光  栖",798,430);
+            var title=Window(d,Page.Title,GameTitle,798,430);
             var heading=title.GetComponentInChildren<Text>();
             if(!evening)
             {
@@ -124,28 +124,27 @@ namespace LastLight
                 inset.uvRect=new UnityEngine.Rect(.565f,0,248f/775,1);
                 Frame(inset.transform,menuFrame,Edge,1.27f);
                 Etch(pause,InkForm.Filigree,AtlasKind.Star,Center,-173,-140,138,12,Brass);
-                Label(pause,"W H I S P E R    L I G H T",Center,-173,-167,213,22,12,Gold);
+                Typeset(Label(pause,GameTitle,Center,-173,-168,204,35,22,Gold));
             }
             const float x=-211;
-            heading.fontSize=63;
-            heading.resizeTextMaxSize=63;
-            heading.rectTransform.sizeDelta=new Vector2(290,87);
-            heading.rectTransform.anchoredPosition=new Vector2(x,-83);
+            heading.fontSize=65;
+            heading.resizeTextMaxSize=65;
+            heading.rectTransform.sizeDelta=new Vector2(300,86);
+            heading.rectTransform.anchoredPosition=new Vector2(x,-80);
             heading.color=new Color32(255,230,174,255);
-            Etch(title,InkForm.Filigree,AtlasKind.Star,Center,x,178,218,13,Brass);
-            Label(title,"W H I S P E R    L I G H T",Center,x,73,280,22,12,Brass);
-            var mark=Plate(title,"Guiding light",Center,x,41,15,18,Gold);
+            Etch(title,InkForm.Filigree,AtlasKind.Star,Center,x,178,251,13,Brass);
+            var mark=Plate(title,"Guiding light",Center,x,74,16,20,Gold);
             mark.sprite=icons[(int)Supply.Lantern];mark.preserveAspect=true;
             for(int j=-1;j<=1;j+=2)
             {
-                var half=Plate(title,"Light rays",Center,x+j*56,41,77,14,Edge);
+                var half=Plate(title,"Light rays",Center,x+j*66,74,92,15,Edge);
                 half.sprite=divider;half.rectTransform.localScale=new Vector3(-j,1,1);
             }
-            string[] entries={"新存档","读取存档","设置","退出游戏"};
+            string[] entries={"新存档","读取存档","设置","重温序章","退出游戏"};
             for(int j=0;j<entries.Length;j++)
             {
                 int row=j;
-                d.TitleButtons[j]=Action(title,entries[j],Center,x,3-j*48,252,38,()=>Activate(row));
+                d.TitleButtons[j]=Action(title,entries[j],Center,x,35-j*45,252,37,()=>Activate(row));
             }
             Etch(title,InkForm.Filigree,AtlasKind.Star,Center,x,-184,148,11,Edge);
         }

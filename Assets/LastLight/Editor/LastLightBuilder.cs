@@ -337,7 +337,7 @@ namespace LastLight.Editor
         {
             string alternate = Environment.GetEnvironmentVariable("LASTLIGHT_BUILD_OUTPUT");
             string output = string.IsNullOrWhiteSpace(alternate)
-                ? System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../../../_work/LastLight-Windows/最后一盏灯.exe"))
+                ? System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../../../_work/LastLight-Windows/掬月归山.exe"))
                 : System.IO.Path.GetFullPath(alternate);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(output));
             var report = BuildPipeline.BuildPlayer(new[] { Root + "/Scenes/LastLight.unity" }, output, BuildTarget.StandaloneWindows64, BuildOptions.None);

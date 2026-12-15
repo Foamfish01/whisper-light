@@ -36,7 +36,8 @@ namespace LastLight
                 case Page.Options:
                     if (focus == LastLightOptions.CompassIndex) return d.CompassToggle;
                     if (focus == LastLightOptions.MotionBlurIndex) return d.MotionToggle;
-                    return focus == LastLightOptions.Count ? d.OptionRows[focus] : null;
+                    if (focus == ResolutionRow) return d.Larger;
+                    return focus == OptionsBack ? d.OptionRows[focus] : null;
                 case Page.Credits: return d.CreditsBack;
                 case Page.Backpack: return focus == InventoryEnd ? d.BagClose : null;
                 default: return null;

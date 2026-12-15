@@ -1,2 +1,3 @@
 @echo off
-start "" "%~dp0Whisper Light.exe" -wl-desktop
+chcp 65001 >nul
+start "" "%~dp0掬月归山.exe" -wl-desktop

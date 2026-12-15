@@ -94,7 +94,7 @@ namespace LastLight
         private void ShowReading(Display d)
         {
             var a=d.Aim.rectTransform;
-            a.anchoredPosition=Vector2.right*(d==left?sightShift:-sightShift)/Mathf.Max(.01f,d.Layout.localScale.x);
+            a.anchoredPosition=Vector2.right*(d==left?sightShift:-sightShift)/Mathf.Max(.01f,d.Layout.localScale.x*uiCanvas.scaleFactor);
             a.sizeDelta=Vector2.one*(Options.Crosshair*(player.stereo ? 1.18f : 1f)*(1+player.AttackPulse*.15f+focusBlend*.18f));
             a.localRotation=Quaternion.Euler(0,0,focusBlend*29);
             bool enemy=visibleReading.Maximum>0;

@@ -52,14 +52,17 @@ namespace LastLight
             internal RectTransform SideRow, LostEnergy;
             internal CanvasGroup HudOpacity;
             internal RawImage Veil;
+            internal Image Smaller, Larger;
+            internal Text SizeLabel;
             internal Text Verse;
+            internal MoonPanel Moon;
             internal SightDisplay Sight;
-            internal readonly RectTransform[] Menus = new RectTransform[(int)Page.Atlas];
-            internal readonly CanvasGroup[] MenuOpacity = new CanvasGroup[(int)Page.Atlas];
+            internal readonly RectTransform[] Menus = new RectTransform[(int)Page.Prologue];
+            internal readonly CanvasGroup[] MenuOpacity = new CanvasGroup[(int)Page.Prologue];
             internal int TransitionMenu = -1;
             internal float TransitionStarted;
             internal float StorageStarted = -1f;
-            internal readonly Image[] TitleButtons = new Image[4];
+            internal readonly Image[] TitleButtons = new Image[5];
             internal readonly Image[] SlotButtons = new Image[LastLightPlayer.ProgressSlots + 1];
             internal readonly Text[] SlotText = new Text[LastLightPlayer.ProgressSlots];
             internal readonly Image[] DeleteSlotButtons = new Image[LastLightPlayer.ProgressSlots];
@@ -72,7 +75,7 @@ namespace LastLight
             internal readonly Text[] RouteNames = new Text[8];
             internal readonly Image[] PauseButtons = new Image[9], SenseButtons = new Image[5];
             internal readonly Text[] SenseCaptions = new Text[5];
-            internal readonly Image[] OptionRows = new Image[LastLightOptions.Count + 1];
+            internal readonly Image[] OptionRows = new Image[OptionsBack + 1];
             internal readonly Slider[] Sliders = new Slider[LastLightOptions.Count];
             internal readonly Text[] Values = new Text[LastLightOptions.Count];
             internal readonly Cell[] Hotbar = new Cell[LastLightInventory.HotbarSize];
@@ -172,7 +175,7 @@ namespace LastLight
             for (int index = 0; index < Options.Labels.Length; index++)
             {
                 int option = index;
-                Image row = d.OptionRows[index] = Plate(panel, "Setting row", Top, 0, -78 - index * 44, 476, 38, Color.clear);
+                Image row = d.OptionRows[index] = Plate(panel, "Setting row", Top, 0, -72 - index * 41, 476, 37, Color.clear);
                 Frame(row.transform, actionPanel, Tile, 1.16f).name = "Setting surface";
                 Frame(row.transform, actionFrame, WindowBorder, 1.16f);
                 Label(row.transform, Options.Labels[index], Center, -158, 0, 128, 30, 16, Paper, TextAnchor.MiddleLeft);
@@ -190,7 +193,8 @@ namespace LastLight
                     d.Sliders[index] = MakeSlider(row.transform, option);
                 }
             }
-            d.OptionRows[LastLightOptions.Count] = Action(panel, "返回", Bottom, 0, 39, 154, 40, GoBack);
+            BuildDisplayChoice(d, panel);
+            d.OptionRows[OptionsBack] = Action(panel, "返回", Bottom, 0, 39, 154, 40, GoBack);
 
             panel = Window(d, Page.Backpack, "背包", 630, 426);
             Label(panel, "随身物品", Top, 0, -72, 444, 22, 14, Brass, TextAnchor.MiddleLeft);
@@ -229,6 +233,7 @@ namespace LastLight
                 Center, 0, 0, CellSize+5, CellSize+5, Gold);
             d.StorageCursor.name = "Inventory focus";
             d.StorageCursor.gameObject.SetActive(false);
+            BuildMoon(d);
             BuildPassage(d);
             return d;
         }
@@ -585,7 +590,7 @@ namespace LastLight
             for (int index = 0; index < d.Menus.Length; index++)
             {
                 bool visible = index == (int)page - 1;
-                if (visible && !d.Menus[index].gameObject.activeSelf)
+                if (visible && page!=Page.Prologue && !d.Menus[index].gameObject.activeSelf)
                 {
                     d.TransitionMenu = index;
                     d.TransitionStarted = Time.unscaledTime;
@@ -613,7 +618,8 @@ namespace LastLight
                 }
                 Emphasize(d.CompassToggle, focus == LastLightOptions.CompassIndex);
                 Emphasize(d.MotionToggle, focus == LastLightOptions.MotionBlurIndex);
-                Emphasize(d.OptionRows[LastLightOptions.Count], focus == LastLightOptions.Count);
+                DrawDisplayChoice(d);
+                Emphasize(d.OptionRows[OptionsBack], focus == OptionsBack);
             }
             if (page == Page.Credits) Emphasize(d.CreditsBack, true);
             bool showStorage = page == Page.Backpack && storage != null;
