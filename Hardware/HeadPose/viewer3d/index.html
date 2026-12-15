@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewer-token" content="__TOKEN__">
+  <title>IMU 空间观察台 · ESP32-C5</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="brand"><span class="mark">◈</span><div><h1>IMU 空间观察台</h1><p>ESP32-C5 / BMI270 <span>六轴姿态 · 本地 USB</span></p></div></div><div class="connection"><span id="mode" class="tag">连接中</span><span id="dot" class="dot"></span><span id="status" role="status">等待数据</span></div></header>
+<main>
+  <section class="stage panel">
+    <div class="stage-top"><div><span class="eyebrow">LIVE ORIENTATION</span><h2>三维姿态</h2></div><div class="legend"><span class="x">● X</span><span class="y">● Y</span><span class="z">● Z</span></div></div>
+    <canvas id="scene" aria-label="传感器姿态三维模型，拖动旋转视角，滚轮缩放"></canvas>
+    <div id="stage-message" class="stage-message">等待传感器数据</div>
+    <div class="stage-bottom"><span>拖动环绕 · 滚轮缩放 · 双击复位视角</span><button id="home">复位视角</button></div>
+    <div class="stage-caption"><span class="crosshair">＋</span> 模型中心固定 · 世界 +Z 向上 · 模型尺寸与轴向为传感器坐标示意</div>
+  </section>
+  <aside>
+    <section class="panel angles"><div class="section-heading"><h2>姿态角</h2><span>° DEG</span></div><div class="angle-row"><div><i class="x-bg"></i>横滚 <small>Roll · X</small></div><strong id="roll">—</strong></div><div class="angle-row"><div><i class="y-bg"></i>俯仰 <small>Pitch · Y</small></div><strong id="pitch">—</strong></div><div class="angle-row"><div><i class="z-bg"></i>相对航向 <small>Yaw · Z</small></div><strong id="yaw">—</strong></div><p class="note">航向以启动方向为参考，会随时间漂移。</p></section>
+    <section class="panel controls"><div class="section-heading"><h2>校准与显示</h2><span id="cal-label">等待数据</span></div><div class="progress"><div id="progress"></div></div><p id="cal-detail" class="note">首次接入后，放在桌面静止约 3 秒。</p><div class="buttons"><button id="calibrate">重新校准</button><button id="zero">航向归零</button></div><label><input type="checkbox" id="trail" checked>显示 X 轴指向轨迹<small>方向变化</small></label><label><input type="checkbox" id="vector" checked>显示去重力加速度<small>估计值</small></label><div class="buttons"><button id="pause">暂停画面</button><button id="reconnect">重新连接</button></div></section>
+    <section class="panel telemetry"><div class="section-heading"><h2>数据链路</h2><span id="port">—</span></div><div class="metrics"><div><strong id="hz">—</strong><small>采样率 / Hz</small></div><div><strong id="age">—</strong><small>距接收 / ms</small></div><div><strong id="samples">0</strong><small>累计样本</small></div><div><strong id="gaps">0</strong><small>序号缺口</small></div></div><div class="record-row"><span id="record-state">等待记录</span><button id="record">开始记录</button></div><p id="record-path" class="file-path" title="CSV 文件路径"></p></section>
+  </aside>
+  <section class="panel chart"><div class="section-heading"><h2>加速度 <small>传感器坐标 · 含重力</small></h2><span>m/s² · 最近 6 秒</span></div><div class="readings" id="acc-values"></div><canvas id="acc-chart" aria-label="三轴加速度曲线"></canvas></section>
+  <section class="panel chart"><div class="section-heading"><h2>角速度 <small>传感器坐标</small></h2><span>rad/s · 最近 6 秒</span></div><div class="readings" id="gyro-values"></div><canvas id="gyro-chart" aria-label="三轴角速度曲线"></canvas></section>
+  <section class="footnote"><div><b>显示姿态与加速度；尚未测量 XYZ 位置。</b><span>青色箭头为去重力加速度估计（缩放显示），曲线与指向轨迹均不是位移轨迹。当前不使用 BMM350 磁力计。</span></div><button id="stop">退出并释放串口</button></section>
+  <div class="log" id="message" role="status">正在连接本地数据服务…</div>
+</main>
+<script src="/app.js"></script>
+</body></html>

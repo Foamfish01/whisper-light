@@ -1,0 +1,12 @@
+* text=auto
+*.cs text
+*.py text
+*.shader text
+*.unity text
+*.prefab text
+*.meta text
+*.ttf binary
+*.fbx binary
+*.png binary
+*.jpg binary
+*.dll binary

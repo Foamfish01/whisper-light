@@ -1,0 +1,12 @@
+Model Information:
+* title:	Wisp soul
+* source:	https://sketchfab.com/3d-models/wisp-soul-f4fc937e7e1f4afeb59e2b0ac1c41855
+* author:	SeytanTuyux (https://sketchfab.com/SeytanTuyux)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Wisp soul" (https://sketchfab.com/3d-models/wisp-soul-f4fc937e7e1f4afeb59e2b0ac1c41855) by SeytanTuyux (https://sketchfab.com/SeytanTuyux) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Project conversion: isolated the source body meshes and converted them to OBJ. The supplied original glTF is unaltered.

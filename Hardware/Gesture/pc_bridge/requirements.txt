@@ -1,0 +1,18 @@
+# 任务C PC 端依赖（已在 Python 3.12.14 上实测通过）
+#
+# 两个必须钉死的版本，原因写在这里，避免以后 `pip install -U` 又踩坑：
+#   1) opencv 必须是 4.11 这一系，而且要 contrib 版：
+#      opencv-python 5.x 的 cv2 目录里只有 ffmpeg 的 videoio DLL，没有 DSHOW/MSMF 实现，
+#      结果是 VideoCapture(0, CAP_DSHOW) 直接报
+#      “backend is generally available but can't be used to capture by index”，所有索引都打不开。
+#   2) mediapipe 必须是 0.10.x：
+#      1.1.x 的 mediapipe/__init__.py 已经删掉了 solutions（只剩 tasks API，还要另下 .task 模型），
+#      本程序用的是 mp.solutions.hands。
+#
+# 另外 mediapipe 只提供 Python 3.10 / 3.11 / 3.12 的安装包，3.13 会报
+# “No matching distribution found”，请装 3.12。
+
+opencv-contrib-python==4.11.0.86
+mediapipe==0.10.21
+pyserial>=3.5
+pygrabber>=0.2

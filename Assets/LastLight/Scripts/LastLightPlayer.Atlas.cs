@@ -1,0 +1,157 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace LastLight
+{
+    internal enum AtlasKind { Tower, Refuge, Danger, Camp, Lamp, Letter, Bridge, Mark, Arrow, Star }
+
+    internal readonly struct AtlasSite
+    {
+        internal readonly Vector2 at;
+        internal readonly AtlasKind kind;
+        internal readonly string name, detail;
+        internal readonly bool lit;
+        internal AtlasSite(Vector3 p, AtlasKind symbol, string title, string state, bool restored)
+        {
+            at=new Vector2(p.x,p.z);
+            kind=symbol; name=title; detail=state; lit=restored;
+        }
+    }
+
+    public sealed partial class LastLightPlayer
+    {
+        // The origin is the initial tower, even when the player binds a distant hearth.
+        internal const int AtlasSheets=6;
+        private static readonly int[] SheetRadii={0,56,120,220,420,960};
+        internal int AtlasLevel { get; private set; }
+        internal Vector2 AtlasHome => new Vector2(ClearAreaCenter.x,ClearAreaCenter.z);
+        internal Vector2 AtlasHere => new Vector2(transform.position.x,transform.position.z);
+        internal Vector2 AtlasMin => new Vector2(patrolTerrain.transform.position.x,patrolTerrain.transform.position.z);
+        internal Vector2 AtlasMax => AtlasMin+new Vector2(patrolTerrain.terrainData.size.x,patrolTerrain.terrainData.size.z);
+        internal TerrainData AtlasTerrain => patrolTerrain ? patrolTerrain.terrainData : null;
+        internal bool CanChart => AtlasTerrain;
+        internal bool HasAtlasMark { get; private set; }
+        internal Vector2 AtlasMark { get; private set; }
+        internal string AtlasMarkName { get; private set; }
+
+        internal int SheetRadius(int n)
+        {
+            if(n<AtlasSheets)return SheetRadii[Mathf.Max(0,n)];
+            var a=AtlasHome-AtlasMin;
+            var b=AtlasMax-AtlasHome;
+            return Mathf.CeilToInt(Vector2.Max(a,b).magnitude)+1;
+        }
+        internal bool Surveyed(Vector2 point)
+        {
+            if(AtlasLevel<=0 || !CanChart)return false;
+            var min=AtlasMin;var max=AtlasMax;
+            float r=SheetRadius(AtlasLevel);
+            return point.x>=min.x && point.y>=min.y && point.x<=max.x && point.y<=max.y &&
+                   (point-AtlasHome).sqrMagnitude<=r*r;
+        }
+        internal static int SheetCost(int level,int currency) => (level+1)*(currency==0?1:2);
+        internal static Supply SheetCurrency(int i) => i==0?Supply.GlowShard:i==1?Supply.Wood:Supply.Stone;
+        internal bool PurchaseSheet(int expected,int currency,out string error)
+        {
+            error=null;
+            if(!CanChart || expected!=AtlasLevel || currency<0 || currency>2 || AtlasLevel>=AtlasSheets)
+            { error="图页已更新";return false; }
+            if(string.IsNullOrEmpty(progressPath) || progressProtected)
+            { error="存档暂不可写";return false; }
+            int n=SheetCost(expected,currency);
+            var before=Inventory.CaptureSlots();
+            int selection=Inventory.Selected;
+            if(!Inventory.TrySpend(currency==1?n:0,currency==2?n:0,currency==0?n:0))
+            { error="随身材料不足";return false; }
+            AtlasLevel++;
+            if(SaveProgress())
+            {
+                if(progressNotice=="保存失败")progressNoticeUntil=0;
+                return true;
+            }
+            AtlasLevel=expected;
+            Inventory.RestoreSlots(before,selection);
+            error="保存失败，已退还材料";
+            return false;
+        }
+        internal bool SetAtlasMark(Vector2 at,string name)
+        {
+            if(name!=null && !Surveyed(at))return false;
+            HasAtlasMark=name!=null;
+            AtlasMark=HasAtlasMark?at:Vector2.zero;
+            AtlasMarkName=name;
+            RequestProgressSave();
+            return true;
+        }
+        private void RestoreAtlas(ProgressFile data)
+        {
+            AtlasLevel=Mathf.Clamp(data.charts,0,AtlasSheets);
+            HasAtlasMark=!string.IsNullOrEmpty(data.markName) && data.markName.Length<=32 && Surveyed(data.mapMark);
+            AtlasMark=HasAtlasMark?data.mapMark:Vector2.zero;
+            AtlasMarkName=HasAtlasMark?data.markName:null;
+        }
+
+        internal void AtlasSites(List<AtlasSite> list)
+        {
+            list.Clear();
+            if(!CanChart || AtlasLevel==0)return;
+            void Add(Vector3 p,AtlasKind kind,string name,string detail,bool lit=false)
+            {
+                if(Surveyed(new Vector2(p.x,p.z)))list.Add(new AtlasSite(p,kind,name,detail,lit));
+            }
+            Add(ClearAreaCenter,AtlasKind.Tower,"初始瞭望塔","塔屋 · 床与储物箱",true);
+            if(forestTowerBeacon)Add(forestTowerBeacon.transform.position,AtlasKind.Tower,"林间废塔",
+                forestTowerBeacon.completed?"已点亮 · 引光":forestBoss && !forestBoss.Defeated?"缠灯兽驻守":"等待点灯",forestTowerBeacon.completed);
+            if(lakeBeacon)Add(lakeBeacon.transform.position,AtlasKind.Tower,"湖岸废塔",
+                lakeBeacon.completed?"已点亮 · 光盾":lakeGuard && !lakeGuard.Defeated?"沉钟守卫驻守":"等待点灯",lakeBeacon.completed);
+            foreach(var h in havens)if(h.fire)Add(h.at,AtlasKind.Refuge,h.name,h.Lit?"归火已燃 · 可休息":"归火未燃",h.Lit);
+            if(windowDesk)Add(windowDesk.transform.position,AtlasKind.Letter,"窗下邮桌",windowSolved?"已接通 · 借光返塔":windowRead?"回信已读":"未寄出的回信",windowSolved);
+            if(windowClock)Add(windowClock.transform.position,AtlasKind.Letter,"听灯钟",windowSolved?"座钟已修复":CanChime?"可以演奏":"缺少钟舌或曲谱",windowSolved);
+            if(forestCache)Add(forestCache.transform.position,forestGuard&&!forestGuard.Defeated?AtlasKind.Danger:AtlasKind.Camp,
+                "林路补给地",forestGuard&&!forestGuard.Defeated?"雾灵驻守":forestCache.completed?"已收取":"守卫已退",forestGuard&&forestGuard.Defeated);
+            if(forestWard)Add(forestWard.transform.position,AtlasKind.Lamp,"林路结界",forestWard.completed?"结界已解除":"提灯前往",forestWard.completed);
+            if(woodlandShedLamp)Add(woodlandShedLamp.position,AtlasKind.Refuge,"林路工具棚","木棚 · 工作灯",true);
+            if(pierRepairWest)Add(pierRepairWest.transform.position,AtlasKind.Bridge,"浅湾栈桥",pierDeck&&pierDeck.activeSelf?"栈桥已修复":"栈桥待修",pierDeck&&pierDeck.activeSelf);
+            if(shoreAngler)Add(new Vector3(AnglerMist.x,AnglerMist.y,AnglerMist.z),shoreAngler.Defeated?AtlasKind.Camp:AtlasKind.Danger,
+                "浅湾游光",shoreAngler.Defeated?"诱灯鱼已退":"诱灯鱼出没",shoreAngler.Defeated);
+            foreach(var site in patrols)
+            {
+                // Secret unguarded caches are still found on foot.
+                if(!site.chest || site.radius<=0f)continue;
+                bool safe=site.Defeated;
+                string state=site.claimed?"物资已收取":safe?"雾已散 · 可取物资":site.tide?"潮汐水母驻守":
+                    site.shell?(site==BellCamp?"伏壳兽 · 窃光":"伏壳兽驻守"):site.roaming?"雾灵巡游":"雾灵驻守";
+                Add(site.center,safe?AtlasKind.Camp:AtlasKind.Danger,site.name,state,safe);
+            }
+            foreach(var light in builtLights)
+            {
+                if(!light.root)continue;
+                var recipe=LampRecipes[(int)light.state.item-(int)Supply.CampfireKit];
+                Add(light.state.position,AtlasKind.Lamp,recipe.label,"自建 · 驱雾 "+recipe.radius.ToString("0")+" m",true);
+            }
+            foreach(var w in wicks)if(w.node)Add(w.node.transform.position,AtlasKind.Lamp,"渡光灯",w.node.completed?"暖灯 · 已点亮":"冷灯 · 可借光",w.node.completed);
+        }
+
+        // A top-down projection of the same ground haze, including temporary lamp/bolt openings.
+        internal int AtlasOpenings(Vector4[] openings)
+        {
+            int count=0;
+            void Hole(Vector4 center,float strength=0f)
+            {
+                if(center.w<=.01f || strength>=.999f || count>=openings.Length)return;
+                openings[count++]=new Vector4(center.x,center.z,center.w,1f-strength);
+            }
+            Vector3 home=ClearAreaCenter;
+            Hole(new Vector4(home.x,home.y,home.z,12f));
+            Hole(GuardMistVolume,GuardMistStrength);
+            Hole(WardMistVolume,WardMistStrength);
+            Hole(ForestTowerMistVolume,ForestTowerMistStrength);
+            Hole(LakeMistVolume,LakeMistStrength);
+            Hole(AnglerMist,AnglerMistStrength);
+            Hole(TrailLight);Hole(WoodlandLantern);Hole(WoodlandShedGlow);
+            Hole(MainLantern);Hole(OffhandLantern);
+            for(int i=0;i<AfterglowCount;i++)Hole(FogEmbers[i]);
+            return count;
+        }
+    }
+}
