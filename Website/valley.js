@@ -198,9 +198,17 @@ const story=[
  [5500,'今夜山中无月。若你在水里见到它，烦请捎它回来。']
 ];
 let leaf=0,elapsed=0,stamp=0,running=false,animation=0,wasListening=false,wasPlaying=false;
+// Reader time starts after the picture arrives. On a failed request the letter remains readable.
+const frames=$('#frames');
+let waiting=0;
+function syncPicture(){
+  const pic=frames.children[leaf];
+  cinema.classList.toggle('letter-only',!pic?.naturalWidth);
+}
 function turn(n) {
   if(n>=story.length){cinema.close();return}
-  leaf=Math.max(0,n);elapsed=0;stamp=performance.now();
+  leaf=Math.max(0,n);elapsed=0;waiting=0;stamp=performance.now();
+  syncPicture();
   $('#subtitles').textContent=story[leaf][1];
   all('#frames img').forEach((image,i)=>{
     image.classList.toggle('active',i===leaf);image.setAttribute('aria-hidden',String(i!==leaf));
@@ -211,7 +219,9 @@ function turn(n) {
 }
 function clock(t) {
   if(!running || !cinema.open)return;
-  elapsed+=Math.min(150,Math.max(0,t-stamp));stamp=t;
+  const dt=Math.min(150,Math.max(0,t-stamp));stamp=t;
+  if(!frames.children[leaf].complete && waiting<6000)waiting+=dt;
+  else elapsed+=dt;
   const ratio=elapsed/story[leaf][0];
   $('#timeline').children[leaf].style.setProperty('--t',Math.min(100,ratio*100)+'%');
   if(ratio>=1)turn(leaf+1);
@@ -224,12 +234,18 @@ function run(value) {
   if(value)animation=requestAnimationFrame(clock);
   if(!wasListening){if(value && !muted)soundOn();else score.pause()}
 }
-$('#watch').onclick=()=>{
-  if(!$('#frames').children.length) story.forEach(([,line],i)=>{
+function loadStory(){
+  if(frames.children.length)return;
+  story.forEach(([,line],i)=>{
     const img=new Image(),button=document.createElement('button');
-    img.alt=line;img.src='media/story'+i+'.webp';$('#frames').append(img);
+    img.onload=img.onerror=()=>{if(i===leaf && cinema.open)syncPicture()};
+    img.alt=line;img.fetchPriority=i?'low':'auto';img.src='media/story'+i+'.webp';frames.append(img);
     button.setAttribute('aria-label','第'+(i+1)+'幕');button.onclick=()=>turn(i);$('#timeline').append(button);
   });
+}
+if(!navigator.connection?.saveData)window.addEventListener('load',loadStory,{once:true});
+$('#watch').onclick=()=>{
+  loadStory();
   wasListening=!score.paused;
   if(!wasListening)score.currentTime=0;
   cinema.showModal();animate();turn(0);run(true);

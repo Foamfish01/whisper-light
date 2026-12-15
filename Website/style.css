@@ -217,6 +217,9 @@ dialog[open]{display:grid;place-items:center;animation:rise .4s both}
 .opening p,.copy p,.caption p,.landing>p:first-of-type,#subtitles{font-family:Letter,KaiTi,serif}
 .opening p{letter-spacing:.085em}
 #subtitles{display:none}
+#cinema.letter-only #frames{background:linear-gradient(#03142499,#020a11ee),url(media/night.webp) 68% 50%/cover}
+#cinema.letter-only #frames img{visibility:hidden}
+.letter-only #subtitles{display:block;position:absolute;width:min(80%,32em);font-size:clamp(18px,2vw,30px);line-height:1.9;text-align:center;text-wrap:balance;text-shadow:0 2px 10px #020a11}
 @media (min-width:761px) and (max-aspect-ratio:1/1){.vista{object-position:68% 49%}.hero::before{background:linear-gradient(90deg,#021124a6,transparent 92%)}}
 @media (max-width:760px) and (orientation:portrait){
  #frames{height:54%;overflow:hidden}
