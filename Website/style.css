@@ -2,7 +2,7 @@
 @font-face{font-family:Wei;src:url(media/valley.ttf) format("truetype");font-display:swap}
 :root{color-scheme:dark;--ink:#061520;--warm:#ffda93;--paper:#fff5dc;--silver:#c1d6da;--line:#b6dcd838;--gutter:8.8vw;scroll-behavior:smooth;scroll-padding-top:70px}
 *{box-sizing:border-box}
-body{margin:0;color:var(--paper);background:var(--ink);font:18px/1.7 Wei,"Songti SC",SimSun,serif;-webkit-font-smoothing:antialiased}
+body{margin:0;color:var(--paper);background:var(--ink);font:18px/1.7 Wei,Letter,"Songti SC",SimSun,serif;-webkit-font-smoothing:antialiased}
 body:has(dialog[open]){overflow:hidden}
 button,a{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button{padding:0;margin:0;border:none;background:none}

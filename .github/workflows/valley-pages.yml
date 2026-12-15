@@ -5,6 +5,12 @@ on:
     branches: [main]
     paths:
       - 'Website/**'
+      - '.github/scripts/story-check.mjs'
+      - 'Assets/LastLight/Scripts/LastLightInterface.Moon.cs'
+      - 'Distribution/开始游戏.txt'
+      - 'Docs/游戏说明书.md'
+      - 'README.md'
+      - 'ProjectSettings/ProjectSettings.asset'
       - '.github/workflows/valley-pages.yml'
   workflow_dispatch:
 
@@ -21,11 +27,20 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          sparse-checkout: Website
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Website/
+            /.github/scripts/story-check.mjs
+            /Assets/LastLight/Scripts/LastLightInterface.Moon.cs
+            /Distribution/开始游戏.txt
+            /Docs/游戏说明书.md
+            /README.md
+            /ProjectSettings/ProjectSettings.asset
           persist-credentials: false
       - name: Check static files
         run: |
           node --check Website/valley.js
+          node .github/scripts/story-check.mjs
           test -s Website/index.html
           test -s Website/media/night.webp
           test -s Website/media/home.mp3

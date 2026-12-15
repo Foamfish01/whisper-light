@@ -10,12 +10,12 @@ namespace LastLight
         // The title and both eyes share a single score, cue track and story clock.
         private static readonly string[] StoryLines =
         {
-            "很久以前，月亮曾经坠落过一次。",
-            "那一夜，月华碎作万千星火，散落群山。\n山中草木得其灵，鸟兽得其形，唯有人间，自此长夜。",
-            "后来，人们在群山之间筑起高塔，\n燃起长明之灯，以灯火代替月亮。",
-            "直到有一天，最后一位守灯人也消失了。",
-            "你在一座陌生的高塔中醒来。\n桌上放着一盏旧灯，和一封没有落款的信。",
-            "「今夜山中无月。若你在水里见到它，\n烦请捎它回来。」"
+            "从前，站在瞭望塔上，能看见一路灯火通到湖边。",
+            "那晚，浓雾从湖面漫上来。\n先是渡口，接着是林子，路灯一盏盏灭了。",
+            "林间的塔被缠灯兽占了。\n湖岸塔下，沉钟守卫挡住了去路。",
+            "整条山路，只剩瞭望塔的灯还亮着。",
+            "你在塔屋醒来。桌上放着一盏提灯，\n灯下压着一封没有落款的信。",
+            "「请把山下两座塔的灯点起来。\n雾散了，我们就能回家了。」"
         };
         private static readonly float[] StoryHolds = { 3.25f, 6.7f, 4.45f, 3.45f, 4.65f, 5.5f };
         private static readonly string[] StorySounds = { "Moonfall", "Fireflies", "Watchfire", "EmptyTower", "Unfold", "WaterLetter" };

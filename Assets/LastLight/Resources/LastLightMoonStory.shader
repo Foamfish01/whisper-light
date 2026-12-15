@@ -82,28 +82,19 @@ Shader "Hidden/LastLight/MoonStory"
                 float wave=ink(float2(p.x*26,p.y*285+t*1.3))-.5;
                 q.x+=water*wave*.042;
                 q.y+=water*(wave*.024+.003*sin(230*p.y-1.8*t));
-                float fall=k<.5?smoothstep(.12,3.22,e):1;
-                float fade=k<.5?0:(k<1.5?smoothstep(0,1.45,e):1);
-                float2 m=q-float2(0,.282-.171*fall);
-                float radius=length(m);
+                // Dusk starts with a chain of lights. Cold mist creeps uphill, from right to left.
+                float push=k<.5 ? 0 : k<1.5 ? smoothstep(.08,5.68,e) : 1;
+                float appear=k<2.5 ? 0 : k<3.5 ? smoothstep(.0,1.65,e) : 1;
+                float nearLetter=k<3.5?0:(k<4.5?smoothstep(.1,2.6,e):1);
+                float last=k<4.5?0:smoothstep(.0,2.1,e);
+                float light=(.86+.03*sin(t*3.2)+.14*last);
                 float clouds=ink(q*float2(3,23)+float2(t*.019,0))*.67+
                              ink(q*float2(12,76)-float2(t*.044,0))*.33;
                 float3 c=lerp(float3(.26,.48,.56),dark,smoothstep(.016,.51,q.y));
-                c+=jade*(.12+.14*(1-fade))*exp(-abs(q.x)*3.8-abs(q.y-.135)*6);
+                c+=jade*(.12+.14*(1-push))*exp(-abs(q.x)*3.8-abs(q.y-.135)*6);
                 c+=motes(q,t,18,1.12)*smoothstep(.13,.42,q.y)*.88;
-                float veil=ink(m*23)+ink(m*57)*.24;
-                float disc=(1-smoothstep(.087,.089,radius))*(1-smoothstep(.12,.87,fade+(veil-.45)*.37));
-                c+=gold*(1-fade)*(.53*exp(-radius*7)+.12*exp(-abs(radius-.107)*540));
-                c=lerp(c,float3(1,.938,.791)-.126*veil,disc);
                 c+=float3(.31,.54,.55)*(clouds-.48)*.47*exp(-abs(q.y-.224)*6);
-                float disperse=(k<.5?0:(k<1.5?smoothstep(0,5.8,e):1));
-                float2 dust=float2(q.x/(.22+disperse),q.y+disperse*.24);
-                float arc=abs(q.y-.119-.17*sin(q.x*4.1)*sin(q.x*6.7));
-                c+=gold*motes(dust,t,24,.57+.43*disperse)*fade*exp(-arc*5)*1.4;
-                float light=k<1.5?0:(k<2.5?smoothstep(.14,2.15,e):(k<3.5?1-smoothstep(.5,2.63,e):0));
-                float appear=k<1.5?0:(k<2.5?smoothstep(.0,1.55,e):1);
-                float nearLetter=k<3.5?0:(k<4.5?smoothstep(.1,2.6,e):1);
-                float last=k<4.5?0:smoothstep(.0,2.1,e);
+                c+=gold*(1-push)*.21*exp(-abs(q.y-.11)*8);
                 float gate=smoothstep(.04,.52,abs(q.x));
                 float a=ridge(q.x+.004*t,5.34)*(.46+.61*gate)+.064*gate-.017;
                 float b=ridge(q.x-.002*t,15.75)*(.38+.76*gate)-.044;
@@ -111,16 +102,51 @@ Shader "Hidden/LastLight/MoonStory"
                 c=lerp(c,float3(.15,.325,.39)+clouds*.085,1-smoothstep(a-.001,a+.001,q.y));
                 c+=float3(.56,.739,.75)*exp(-abs(q.y-b-.015)*29)*(.16+.22*clouds);
                 c=lerp(c,float3(.081,.211,.272),1-smoothstep(b-.001,b+.001,q.y));
+                // Each ridge has a watchtower. Local lights wink out as the mist passes.
+                float2 leftTower=(q-float2(-.327,.06))*1.72;
+                float2 rightTower=(q-float2(.321,.077))*1.84;
+                float lampsLeft=1-smoothstep(.65,.83,push);
+                float lampsRight=1-smoothstep(.12,.32,push);
+                float beacons=1-.76*appear;
+                c=lerp(c,tower(c,leftTower,lampsLeft),beacons);
+                c=lerp(c,tower(c,rightTower,lampsRight),beacons);
+                float band=1-smoothstep(.05,.32,abs(q.y-.075));
+                float bank=smoothstep(.47,.89,push+q.x*.52+.32*(clouds-.4)+.15);
+                c=lerp(c,float3(.13,.30,.39)+clouds*float3(.09,.15,.18),band*bank*(.67+.19*appear));
+                // A wisp moves above each dark beacon, then recedes behind the lookout.
+                float custody=(k<1.5 ? 0 : k<2.5 ? smoothstep(0,1.35,e) : 1-appear);
+                if(custody>.001)
+                {
+                    float2 wisp=float2(abs(q.x)-.323-.014*sin(33*q.x+1.2*t),q.y-.188-.011*sin(27*q.x+2.35*t));
+                    float2 flare=wisp*float2(1,.65);
+                    float d2=dot(flare,flare);
+                    float haze=exp(-d2*457)*(.31+clouds);
+                    float ember=exp(-d2*10500)+.6*exp(-d2*1000);
+                    c=lerp(c,dark,custody*haze*.93);
+                    c+=custody*lerp(float3(1,.44,.13),jade,step(0.,q.x))*ember;
+                }
                 c=lerp(c,tower(c,q,light),appear);
                 c+=jade*exp(-abs(q.y-h-.02)*26)*clouds*.23;
                 c=lerp(c,float3(.026,.102,.131),1-smoothstep(h-.001,h+.001,q.y));
+                float shine=0;
+                float closest=clamp(floor((.49-q.x)*(12/.98)+.5),0,12);
+                [unroll] for(int offset=-1;offset<=1;offset++)
+                {
+                    float j=closest+offset;
+                    float s=j/12.0;
+                    float2 pos=float2(.49-s*.98,.04+.034*sin(s*9.3)+.015*sin(s*20.8));
+                    float2 dd=q-pos;
+                    float d2=dot(dd,dd);
+                    float spark=step(0.,j)*step(j,12.)*(1-smoothstep(.02+.79*s,.13+.79*s,push));
+                    shine+=spark*(1.6*exp(-d2*65000)+.6*exp(-d2*1670)+.23*exp(-d2*270))*(.96+.04*sin(t*4+j));
+                }
+                c+=gold*shine;
                 float2 wisps=q+float2(.012*sin(t*.4+q.y*11),-.008*t);
-                c+=gold*motes(wisps,t,10,.79)*exp(-abs(q.y-.058)*16)*(.25+light+.95*disperse);
+                c+=gold*motes(wisps,t,10,.79)*exp(-abs(q.y-.058)*16)*(.36+light+.48*(1-push));
                 c=lerp(c,c*float3(.44,.64,.74)+.067*wave,water);
-                float2 pool=p-float2(0,-.106);
-                float shimmer=length(float2(pool.x+wave*.026,pool.y*2.85+wave*.026));
-                float arcLight=exp(-abs(length(float2(pool.x,pool.y*3))-.21*frac(t*.31))*296);
-                c+=water*gold*last*(.62*(1-smoothstep(.069,.10,shimmer))+.26*arcLight+.24*exp(-shimmer*5));
+                // Narrow bands of amber reflected from the remaining tower on the water.
+                float glint=abs(p.x+wave*.036+.008*sin(280*p.y+t));
+                c+=water*gold*light*(.16+.29*last)*exp(-glint*14)*smoothstep(-.24,-.075,p.y)*saturate(.55+wave*2.6);
                 c+=gold*nearLetter*.21*exp(-length(p-float2(-.49,-.04))*5);
                 c=lerp(c,dark,.94*(1-smoothstep(-.202,-.078,p.y)));
                 // The last page opens like silk across the water. Keep ink away from the reflection.
