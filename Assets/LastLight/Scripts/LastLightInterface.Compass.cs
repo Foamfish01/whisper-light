@@ -17,11 +17,14 @@ namespace LastLight
             DeferPin = player.HasAtlasMark;
         }
         private float compassHeading;
+        private LastLightActionTarget nearestThreat;
+        private float nextThreatCheck;
 
         private sealed class CompassDisplay
         {
             internal RectTransform Root, LabelPlate;
-            internal Text Marker, Caption;
+            internal Text Marker, Caption, Flank;
+            internal LastLightEngraving Enemy;
             internal Image Lantern;
             internal readonly Image[] Ticks = new Image[11];
             internal readonly Text[] Bearings = new Text[11];
@@ -57,6 +60,12 @@ namespace LastLight
             c.LabelPlate = Rect(face.transform, "Mission waypoint label", Center, 0, -24, 150, 22);
             WindowSurface(c.LabelPlate, 1.45f);
             c.Caption = Label(c.LabelPlate, "", Center, 0, 0, 140, 20, 13, Paper);
+            c.Flank = Label(face.transform, "", Center, 0, -11, 16, 15, 11, new Color32(255,135,102,255));
+            c.Enemy = Etch(c.Flank.transform, LastLightEngraving.Form.Symbol, AtlasKind.Danger,
+                Center, 0, 0, 15, 15, new Color32(255,135,102,255));
+            var outline = c.Enemy.gameObject.AddComponent<Outline>();
+            outline.effectDistance = new Vector2(1, -1);
+            outline.effectColor = new Color32(39,14,12,244);
             c.Root.gameObject.SetActive(false);
             return c;
         }
@@ -86,6 +95,7 @@ namespace LastLight
                 c.Bearings[i].text = cardinal ? CompassCardinals[(tickIndex / 6 + 4) % 4] : "";
             }
 
+            UpdateThreat(c);
             bool pinned=player.HasAtlasMark && !DeferPin;
             c.Marker.gameObject.SetActive(pinned || target);
             c.LabelPlate.gameObject.SetActive(pinned || target);
@@ -101,7 +111,7 @@ namespace LastLight
             c.Marker.text = delta < -CompassHalfArc ? "◀" : delta > CompassHalfArc ? "▶" : "";
             c.Lantern.enabled = Mathf.Abs(delta)<=CompassHalfArc;
             c.Lantern.color = Color.Lerp(Gold,Paper,.32f+.22f*Mathf.Sin(Time.unscaledTime*2.6f));
-            c.LabelPlate.anchoredPosition = new Vector2(Mathf.Clamp(x, -CompassWidth * .5f + 76f, CompassWidth * .5f - 76f), -24f);
+            c.LabelPlate.anchoredPosition = new Vector2(Mathf.Clamp(x, -CompassWidth * .5f + 76f, CompassWidth * .5f - 76f), nearestThreat ? -37f : -24f);
             int distance = Mathf.RoundToInt(offset.magnitude);
             int elevation = offset.y > 4f ? 1 : offset.y < -4f ? -1 : 0;
             if (c.Destination == landmark && c.Distance == distance && c.Elevation == elevation) return;
@@ -110,6 +120,27 @@ namespace LastLight
             c.Elevation = elevation;
             string grade = elevation > 0 ? " ↑" : elevation < 0 ? " ↓" : "";
             c.Caption.text = $"{landmark}  {distance} m{grade}";
+        }
+
+        private void UpdateThreat(CompassDisplay c)
+        {
+            if (Time.unscaledTime >= nextThreatCheck || (nearestThreat && !nearestThreat.Hostile))
+            {
+                nearestThreat = LastLightActionTarget.Nearest(player.head.position);
+                nextThreatCheck = Time.unscaledTime + .13f;
+            }
+            c.Flank.gameObject.SetActive(nearestThreat != null);
+            if (!nearestThreat) return;
+            Vector3 diff = nearestThreat.transform.position - player.head.position;
+            float delta = Mathf.DeltaAngle(compassHeading, Bearing(diff));
+            bool outside = Mathf.Abs(delta) > CompassHalfArc;
+            float x = Mathf.Clamp(CompassX(delta), -CompassWidth * .5f + 19, CompassWidth * .5f - 19);
+            c.Flank.rectTransform.anchoredPosition = new Vector2(x, -16);
+            c.Flank.text = !outside ? "" : delta < 0 ? "◀" : "▶";
+            c.Enemy.rectTransform.anchoredPosition = new Vector2(outside ? -Mathf.Sign(delta)*14 : 0, 0);
+            float near = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(4,24,diff.magnitude));
+            c.Enemy.rectTransform.localScale = Vector3.one * (1 + near*(.14f+.07f*Mathf.Sin(Time.unscaledTime*4)));
+            c.Enemy.color = Color.Lerp(new Color32(240,147,115,230),new Color32(255,83,60,255),near);
         }
 
         private static float Bearing(Vector3 direction) =>

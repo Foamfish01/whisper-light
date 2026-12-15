@@ -1,0 +1,46 @@
+name: Publish valley website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Website/**'
+      - '.github/workflows/valley-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: valley-pages
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: Website
+          persist-credentials: false
+      - name: Check static files
+        run: |
+          node --check Website/valley.js
+          test -s Website/index.html
+          test -s Website/media/night.webp
+          test -s Website/media/home.mp3
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: Website
+  deploy:
+    needs: site
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4

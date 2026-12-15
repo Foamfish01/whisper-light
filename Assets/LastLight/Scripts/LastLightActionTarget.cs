@@ -46,6 +46,46 @@ namespace LastLight
         public UnityEvent<LastLightPlayer> onAttack = new UnityEvent<LastLightPlayer>();
         public UnityEvent<LastLightPlayer> onGatherOrBreak = new UnityEvent<LastLightPlayer>();
 
+        // Each enemy already installs one action target. Bind once, never scan the scene per eye.
+        private static readonly System.Collections.Generic.List<LastLightActionTarget> threats =
+            new System.Collections.Generic.List<LastLightActionTarget>(80);
+        private System.Func<bool> hostile;
+        internal bool Hostile => isActiveAndEnabled && hostile != null && hostile();
+
+        private void OnEnable()
+        {
+            if (TryGetComponent<LastLightWisp>(out var mist)) hostile = () => mist && !mist.Defeated;
+            else if (TryGetComponent<LastLightDrift>(out var drift)) hostile = () => drift && drift.Alive;
+            else if (TryGetComponent<LastLightShellback>(out var shell)) hostile = () => shell && !shell.Defeated;
+            else if (TryGetComponent<LastLightDuskGuardian>(out var dusk)) hostile = () => dusk && !dusk.Defeated && !dusk.Restored;
+            else if (TryGetComponent<LastLightLakeGuard>(out var lake)) hostile = () => lake && !lake.Defeated;
+            else if (TryGetComponent<LastLightForestBoss>(out var boss)) hostile = () => boss && !boss.Defeated;
+            else if (TryGetComponent<LastLightTideKeeper>(out var tide)) hostile = () => tide && !tide.Defeated;
+            else if (TryGetComponent<LastLightAngler>(out var angler)) hostile = () => angler && !angler.Defeated;
+            if (hostile != null) threats.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            if (hostile != null) threats.Remove(this);
+            hostile = null;
+        }
+
+        internal static LastLightActionTarget Nearest(Vector3 observer)
+        {
+            LastLightActionTarget best = null;
+            float nearest = float.PositiveInfinity;
+            foreach (var target in threats)
+            {
+                if (!target || !target.Hostile) continue;
+                float squared = (target.transform.position - observer).sqrMagnitude;
+                if (squared >= nearest) continue;
+                nearest = squared;
+                best = target;
+            }
+            return best;
+        }
+
         internal event System.Action<LastLightStrike> Hit;
 
         internal void Attack(LastLightStrike strike)

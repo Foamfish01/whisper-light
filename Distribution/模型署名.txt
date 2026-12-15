@@ -88,3 +88,25 @@ Model License:
 
 If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
 This work is based on "RABBIT - Realistic 3D Model (DEMO FREE)" (https://sketchfab.com/3d-models/rabbit-realistic-3d-model-demo-free-d70284ea0d7644988bdcd327c3ffb59a) by WildMesh 3D (https://sketchfab.com/WildMesh_3D) licensed under CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+
+夜空星图 / All-sky star map
+Deep Star Maps 2020, Galactic Coordinates, 4096 × 2048 EXR
+NASA’s Scientific Visualization Studio / Ernie Wright
+https://svs.gsfc.nasa.gov/4851/
+
+山径与归火点 / Valley landmarks
+Forest Well — rawpuwnzl
+https://sketchfab.com/3d-models/forest-well-36191f7215cc4213a9707c97809c2211
+Toro The Stone Lantern — panrichi
+https://sketchfab.com/3d-models/toro-the-stone-lantern-69b0f03b456044529476fbbdf63b141f
+Vine-Covered Archway of the Forgotten Grove — stinkyannie
+https://sketchfab.com/3d-models/vine-covered-archway-of-the-forgotten-grove-6a9551b654224ffba16676dbbd4002a0
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+从本地 GLB 提取网格与贴图，统一尺寸、朝向和 UV，在 Unity 内重新设置材质、照明与粒子。
+
+林梢与浅湾 / Park Ambiences — Thimras (CC0)
+https://opengameart.org/content/park-ambiences
+节选 Wind 和 River 录音，转为单声道，调整响度和高通滤波。
+
+山谷配乐 / Christina Kuong
+Forest Mixtape · Scarlet Lounge (Night) · Solemn Mixtape · Tranquility Mixtape

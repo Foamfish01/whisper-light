@@ -7,12 +7,14 @@ namespace LastLight
     {
         private const float LanternRange = 12f;
         private const float ModelScale = 3f;
-        private static readonly string[] ModelNames = { "lantern", "axe", "hammer" };
+        private const int Brazier = 3, Hanging = 4, Beacon = 5;
+        private const string Fort = "LastLightEncounters/ForestTower/";
+        private static readonly string[] ModelNames = { "lantern", "axe", "hammer", "篝火", "挂灯", "石灯塔" };
         private static readonly Vector3[] Angles = { new Vector3(0, 28, -8), new Vector3(-16, 14, -29) };
         private readonly Transform anchor;
         private readonly Light lamp;
-        private readonly GameObject[] models = new GameObject[3];
-        private readonly Material[] materials = new Material[3];
+        private readonly GameObject[] models = new GameObject[ModelNames.Length];
+        private readonly Material[] materials = new Material[ModelNames.Length];
         private readonly bool offhand;
         private Material lanternSurface;
         private int lanternEmissionId;
@@ -22,10 +24,9 @@ namespace LastLight
         private float glow;
         private float glowVelocity;
         private float reveal;
-        private float revealVelocity;
         internal Vector3 LightPosition => lamp.transform.position;
         internal float Glow => glow;
-        internal float FogRadius => LanternRange * Mathf.Sqrt(Mathf.Clamp01(reveal));
+        internal float FogRadius => LanternRange * Mathf.SmoothStep(0f, 1f, reveal);
 
         internal LastLightHeldItem(Transform head, bool offhand = false)
         {
@@ -51,7 +52,7 @@ namespace LastLight
         private float pendulum, swingVelocity;
         internal void Sway(float phase, float strideAmount, bool stereo, float attack = 0f)
         {
-            bool lantern = equipped == Supply.Lantern;
+            bool lantern = equipped == Supply.Lantern || equipped == Supply.HangingLampKit;
             float side = offhand ? -1f : 1f;
             bool tool = equipped == Supply.Hammer || equipped == Supply.Axe;
             float impact = tool ? attack : 0f;
@@ -76,6 +77,8 @@ namespace LastLight
             anchor.localRotation = lantern
                 ? Quaternion.Euler(pendulum*10f*hand + attack*38f, sweep*2f - side*attack*21f, (pendulum*6f+sweep*2f)*hand)
                 : Quaternion.Euler(attack*55f - reach*4.7f*hand, -side*attack*32f - side*reach*2.2f*hand, side*attack*15f);
+            if (equipped == Supply.BeaconKit || equipped == Supply.CampfireKit)
+                anchor.localPosition += new Vector3(-side * (stereo ? .016f : .056f), .093f, .06f);
             if (!offhand && tool)
             {
                 if (impact>0f) workAt=float.NegativeInfinity;
@@ -128,6 +131,13 @@ namespace LastLight
                 -side * 9f * push, side * (-9f * lift + 6f * settle));
         }
 
+        internal void LowerOnFall(float drop)
+        {
+            // Sway has already reset this frame's pose, including while the world is paused.
+            anchor.localPosition += new Vector3(offhand ? -.075f : .075f,-.68f,-.10f)*drop;
+            anchor.localRotation *= Quaternion.Euler(22f*drop,0f,(offhand ? -25f : 25f)*drop);
+        }
+
         internal void UpdateLight(float brightness, float dt, float charge = 0f)
         {
             bool hasLantern = equipped == Supply.Lantern;
@@ -136,11 +146,15 @@ namespace LastLight
 
             float destination = hasLantern ? brightness : 0f;
             Fade(ref glow, ref glowVelocity, destination, dt);
-            Fade(ref reveal, ref revealVelocity, destination > 0f ? 1f : 0f, dt);
+            // The flame lights before the mist rolls back. Reverse in place on a quick swap.
+            bool opening = destination > 0f;
+            reveal = Mathf.MoveTowards(reveal, opening ? 1f : 0f, Mathf.Max(0f,dt) / (opening ? .76f : .56f));
             // Limit glare only while the player points the moving lamp at nearby ground.
             float down = Mathf.InverseLerp(.14f,.72f,-anchor.parent.forward.y);
-            lamp.intensity = 1.65f * glow * Mathf.Lerp(1f,.52f,down);
+            lamp.intensity = 1.44f * glow * Mathf.Lerp(1f,.47f,down);
             lamp.enabled = glow > 0.002f;
+            if (hasLantern && materials[0] && materials[0].HasProperty("_EmissionColor"))
+                materials[0].SetColor("_EmissionColor", new Color(.22f,.133f,.061f) * Mathf.Clamp01(glow));
             if (lanternSurface)
                 lanternSurface.SetColor(lanternEmissionId, Color.white * (Mathf.Clamp01(glow) * 2.8f + charge * (2.6f + .55f * Mathf.Sin(Time.time * 15f))));
         }
@@ -151,6 +165,12 @@ namespace LastLight
             if (Mathf.Abs(target - value) >= 0.002f) return;
             value = target;
             speed = 0f;
+        }
+
+        internal void ContinuePool(LastLightHeldItem other)
+        {
+            if (equipped != Supply.Lantern && other != null && other.equipped == Supply.Lantern)
+                reveal = Mathf.Max(reveal, other.reveal);
         }
 
         internal void Equip(Supply item)
@@ -166,16 +186,41 @@ namespace LastLight
             if (models[index]) models[index].SetActive(true);
         }
 
-        private static int ModelIndex(Supply item) => item >= Supply.Lantern && item <= Supply.Hammer ? (int)item - 1 : -1;
+        private static int ModelIndex(Supply item) => item switch
+        {
+            Supply.Lantern => 0, Supply.Axe => 1, Supply.Hammer => 2,
+            Supply.CampfireKit => Brazier, Supply.HangingLampKit => Hanging, Supply.BeaconKit => Beacon,
+            _ => -1
+        };
 
         private GameObject Load(int index)
         {
-            string resource = "LastLightEquipment/" + ModelNames[index];
-            var asset = Resources.Load<GameObject>(resource + "/model");
-            var texture = Resources.Load<Texture2D>(resource + "/albedo");
-            if (!asset) return null;
-
-            GameObject instance = Object.Instantiate(asset, anchor);
+            string resource = index == Brazier ? Fort + "IronBrazier" :
+                "LastLightEquipment/" + ModelNames[index == Hanging ? 0 : index];
+            GameObject instance;
+            Texture2D texture;
+            if (index == Beacon)
+            {
+                var fort = Resources.Load<GameObject>(Fort + "fort");
+                var stone = Resources.Load<Material>(Fort + "FortressStone");
+                MeshFilter part = fort ? System.Array.Find(fort.GetComponentsInChildren<MeshFilter>(),
+                    m => m.name.EndsWith("_tower_round", System.StringComparison.Ordinal)) : null;
+                if (!part || !stone || !part.sharedMesh) return null;
+                instance = new GameObject(ModelNames[index]);
+                instance.transform.localScale = part.transform.lossyScale;
+                instance.transform.rotation = part.transform.rotation;
+                instance.AddComponent<MeshFilter>().sharedMesh = part.sharedMesh;
+                var renderer = instance.AddComponent<MeshRenderer>();
+                renderer.sharedMaterials = new Material[part.sharedMesh.subMeshCount];
+                texture = stone.mainTexture as Texture2D;
+            }
+            else
+            {
+                var asset = Resources.Load<GameObject>(resource + "/model");
+                texture = Resources.Load<Texture2D>(resource + "/albedo");
+                if (!asset) return null;
+                instance = Object.Instantiate(asset, anchor);
+            }
             instance.name = ModelNames[index];
             Transform model = instance.transform;
             model.SetParent(null, false);
@@ -190,15 +235,18 @@ namespace LastLight
             }
             else
             {
-                Vector3 angle = Angles[index];
+                Vector3 angle = index == Brazier ? new Vector3(7f,-20f,0f) :
+                    index == Beacon ? new Vector3(3f,-22f,-4f) : Angles[index == Hanging ? 0 : index];
                 if (offhand) angle = new Vector3(angle.x, -angle.y, -angle.z);
-                model.localRotation = Quaternion.Euler(angle);
+                model.localRotation = Quaternion.Euler(angle) * (index==Beacon ? model.rotation : Quaternion.identity);
             }
             Renderer[] meshes = instance.GetComponentsInChildren<Renderer>();
             if (meshes.Length == 0) { Object.Destroy(instance); return null; }
             Bounds bounds = meshes[0].bounds;
             foreach (Renderer mesh in meshes) bounds.Encapsulate(mesh.bounds);
-            float scale = ModelScale * (index == 0 ? 0.24f : 0.33f) / Mathf.Max(0.01f, bounds.size.magnitude);
+            float extent = index == Brazier ? .47f : index == Hanging ? .51f : index == Beacon ? .55f :
+                ModelScale * (index == 0 ? .24f : .33f);
+            float scale = extent / Mathf.Max(0.01f, bounds.size.magnitude);
             model.SetParent(anchor, false);
             model.localScale *= scale;
             model.localPosition = -bounds.center * scale + (index == 0 ? Vector3.down * 0.11f : Vector3.zero);
@@ -223,6 +271,31 @@ namespace LastLight
             {
                 var material = materials[index] = new Material(shader);
                 material.mainTexture = texture;
+                if (index >= Brazier)
+                {
+                    // A model of the packed kit, with no colliders, gameplay lights or recharge.
+                    var normal = index==Beacon ? Resources.Load<Material>(Fort+"FortressStone").GetTexture("_BumpMap") :
+                        Resources.Load<Texture2D>(resource+"/normal");
+                    if(normal && material.HasProperty("_BumpMap"))
+                    {
+                        material.SetTexture("_BumpMap",normal);
+                        material.EnableKeyword("_NORMALMAP");
+                    }
+                    if(material.HasProperty("_EmissionMap"))
+                    {
+                        var lit = index==Hanging ? Resources.Load<Texture2D>(resource+"/glass-emission") : null;
+                        material.SetTexture("_EmissionMap",lit ? lit : texture);
+                        material.SetColor("_EmissionColor",lit ? new Color(1f,.55f,.18f)*1.4f : new Color(.22f,.186f,.142f));
+                        material.EnableKeyword("_EMISSION");
+                    }
+                }
+                // A little reflected light keeps the metalwork visible in the unlit forest.
+                if (index == 0 && material.HasProperty("_EmissionMap"))
+                {
+                    material.SetTexture("_EmissionMap", texture);
+                    material.SetColor("_EmissionColor", Color.black);
+                    material.EnableKeyword("_EMISSION");
+                }
                 if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", index == 0 ? 0.35f : 0.15f);
                 if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", index == 0 ? 0.35f : 0.15f);
                 if (index == 0 && lanternGlass)

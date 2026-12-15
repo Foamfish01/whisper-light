@@ -100,7 +100,7 @@ namespace LastLight
             if (!radioRegistered)
             {
                 radioRegistered = true;
-                trackedJob = WindowAvailable ? WindowJob : 0;
+                if (!CanTrack(trackedJob)) trackedJob = WindowAvailable ? WindowJob : 0;
                 followMain = false;
                 ui.FollowJourney();
                 LastLightSfx.Play("ui_click", .46f);
@@ -134,9 +134,11 @@ namespace LastLight
             SelectJourney(1);
         }
 
-        private bool CanTrack(int job)
+        private bool CanTrack(int job) => radioRegistered && CanQueue(job);
+
+        private bool CanQueue(int job)
         {
-            if (!radioRegistered || !patrolRadio || job < 0 || job >= jobPaid.Length || jobPaid[job]) return false;
+            if (!patrolRadio || job < 0 || job >= jobPaid.Length || jobPaid[job]) return false;
             if (job>=8) return DuskAvailable(job);
             if (job == WindowJob) return WindowAvailable;
             if (job == LetterJob) return LettersAvailable;
@@ -165,6 +167,42 @@ namespace LastLight
             }
             ui.FollowJourney();
             RequestProgressSave();
+        }
+
+        internal bool HasCommissionBook => radioRegistered;
+        internal static int JournalCount => WindowJobOrder.Length;
+        internal int JournalSelection => FollowingMain ? 0 : Array.IndexOf(WindowJobOrder,trackedJob)+1;
+        internal string JournalTitle(int row)
+        {
+            if(row==0) return "主线";
+            int id=WindowJobOrder[row-1];
+            return JobNames[id]+(jobPaid[id]?"  ·  已结":radioRegistered && CanQueue(id) && JobReady(id)?"  ·  待领":"");
+        }
+
+        internal (string title,string next,bool available) JournalPreview(int row)
+        {
+            if(row==0)
+            {
+                var main=MainJourney();
+                return (main.completed,main.destination,true);
+            }
+            int id=WindowJobOrder[row-1];
+            if(jobPaid[id])return (JobNames[id],"报酬已领取",false);
+            if(!GuideFor(id,out var g,true))return (JobNames[id],"暂无可追踪的去处",false);
+            return (g.completed,radioRegistered ? g.destination : "登记后  ·  "+g.destination,true);
+        }
+
+        internal bool TrackJournal(int row)
+        {
+            if(row<0 || row>JournalCount) return false;
+            if(row==0) { SelectJourney(-1); return true; }
+            int id=WindowJobOrder[row-1];
+            if(!GuideFor(id,out _))return false;
+            trackedJob=id;
+            followMain=false;
+            ui.FollowJourney();
+            RequestProgressSave();
+            return true;
         }
 
         private int ReadyJob()
@@ -206,9 +244,19 @@ namespace LastLight
 
         internal bool TryPatrolGuide(out (string completed, string destination, Transform target, string landmark) guide)
         {
-            guide = default;
-            int job = trackedJob;
-            if (!CanTrack(job)) return false;
+            return GuideFor(trackedJob,out guide);
+        }
+
+        // Previewing a row must never change the selected quest, the map pin or the save.
+        private bool GuideFor(int job, out (string completed,string destination,Transform target,string landmark) guide, bool preview=false)
+        {
+            guide=default;
+            if (!CanQueue(job)) return false;
+            if (!radioRegistered && !preview)
+            {
+                guide=(JobNames[job],"去塔屋厨房登记",patrolRadio.transform,"巡灯电台");
+                return true;
+            }
             string title = JobNames[job];
             if (job==WindowJob && WindowAvailable) return GuideWindow(out guide);
             if (job==LetterJob && !JobReady(job)) return GuideLetters(out guide);
@@ -315,7 +363,8 @@ namespace LastLight
                 if (!site.chest) continue;
                 string key = "patrol." + site.id;
                 bool fire = site.brazier && world.ContainsKey(key + ".fire");
-                site.claimed = site.chest.completed = world.ContainsKey(key + ".loot");
+                site.claimed = world.ContainsKey(key + ".loot");
+                site.chest.RestoreChest(site.claimed);
                 if (site.radius > 0 && (fire || site.claimed || world.ContainsKey(key + ".guard")))
                 {
                     if (site.wisp) site.wisp.SetDefeated(true);

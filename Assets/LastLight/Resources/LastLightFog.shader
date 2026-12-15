@@ -21,7 +21,7 @@ Shader "Hidden/LastLight/Fog"
             float4 _MainLantern, _OffhandLantern, _ForestClear;
             float4 _MistRegions[4];
             float2 _LanternGlow;
-            float4 _TrailLight, _AnglerMist, _AnglerLure, _WoodlandLantern, _WoodlandShedGlow;
+            float4 _WickReveal, _TrailLight, _AnglerMist, _AnglerLure, _WoodlandLantern, _WoodlandShedGlow;
             float4 _BoltLights[8];
             int _BoltCount;
             float _AnglerMistStrength;
@@ -87,7 +87,10 @@ Shader "Hidden/LastLight/Fog"
                 half exposure = lerp(ambient,
                     1 + 0.105 * (1 - smoothstep(0.48, 1, luminance)), lamplight);
                 half3 warmth = lerp(half3(1, 1, 1), half3(1.045, 1.015, 0.99), lamplight);
-                return restored * lerp(contrast * exposure * warmth, half3(1, 1, 1), sky);
+                half3 lit = restored * lerp(contrast * exposure * warmth, half3(1, 1, 1), sky);
+                // A soft highlight shoulder preserves detail where grass sits close to the wick.
+                half peak = max(lit.r, max(lit.g,lit.b));
+                return lit / (1 + .46 * lamplight * max(0,peak - .35));
             }
 
             float mistPattern(float3 world)
@@ -125,8 +128,13 @@ Shader "Hidden/LastLight/Fog"
             {
                 float bolt = boltDistance(world);
                 float woodlandRelief = min(smoothstep(.35, .97, bolt), min(remainingMist(world, _WoodlandLantern), remainingMist(world, _WoodlandShedGlow)));
+                // Disturb just the edge of the moving light pool with the existing 3D mist field.
+                float hand = min(remainingMist(world, _MainLantern), remainingMist(world, _OffhandLantern));
+                float veil = hand * (1 - hand);
                 float relief = min(remainingMist(world, _TrailLight) * lerp(.14, 1, woodlandRelief),
-                    min(remainingMist(world, _MainLantern), remainingMist(world, _OffhandLantern)));
+                    saturate(hand + (shade - .5) * veil * 1.32));
+                if (_WickReveal.w > .01)
+                    relief = min(relief,smoothstep(_WickReveal.w*.58,_WickReveal.w,distance(world.xz,_WickReveal.xz)));
                 if (_HasBuiltLights > .5)
                 {
                     float2 lampUV = (world.xz - _TerrainBounds.xy) * _TerrainBounds.zw;
@@ -135,7 +143,7 @@ Shader "Hidden/LastLight/Fog"
                 }
                 float warmth = localLamp(world, bolt);
                 float extinction = lerp(0.045, 1, relief);
-                return amount * float3(extinction, warmth * (0.18 + 0.70 * relief), extinction * shade);
+                return amount * float3(extinction, warmth * (0.085 + 0.53 * relief + 1.65 * veil), extinction * shade);
             }
 
             float clearedRegion(float3 world, float4 volume, float strength)
@@ -311,13 +319,16 @@ Shader "Hidden/LastLight/Fog"
                 float towerView = (1 - smoothstep(5, 11, distance(_Eye.xz, _SafeArea.xz)))
                     * (1 - smoothstep(3, 6, abs(_Eye.y - _SafeArea.y)));
                 half3 graded = gradeScene(color.rgb, shelter, lantern, sky, distanceToSurface);
-                color.rgb = lerp(graded, color.rgb, towerView);
+                // The cabin has baked daylight. Preserve its timber colour, with a cooler window fill.
+                half3 room = color.rgb * lerp(half3(.63,.65,.73), half3(1,1,1),
+                    max(sky, max(lantern, smoothstep(7, 15, distanceToSurface))));
+                color.rgb = lerp(graded, room, towerView);
                 float3 air = resolveAir(i.colorUV, distanceToSurface);
                 float transmission = exp(-air.x);
                 half mistShade = saturate(air.z / max(air.x, 0.0001));
-                half3 distantMist = lerp(half3(0.105, 0.155, 0.19), half3(0.32, 0.39, 0.42), mistShade);
+                half3 distantMist = lerp(half3(.006, .014, .033), half3(.043, .083, .143), mistShade);
                 half scatter = 1 - exp(-air.y * 0.44);
-                half3 amberAir = half3(0.17, 0.088, 0.025) * scatter;
+                half3 amberAir = half3(.145, .075, .025) * scatter;
                 half3 result = lerp(distantMist, color.rgb, transmission) + amberAir;
                 if (_AnglerLure.w > .2)
                 {

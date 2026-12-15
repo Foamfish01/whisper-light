@@ -30,8 +30,9 @@ namespace LastLight
             Transform packingBox = tower.Find("SM_CardboardBox_A4 (1)");
             if (!packingBox) return;
             // Keep the crate visible from the bed and clear of the desk legs.
-            GameObject crate = PlaceCrate(tower, "塔屋储物箱", new Vector3(4.78f, -0.05f, 0.35f));
+            GameObject crate = PlaceCrate(tower, "塔屋储物箱", new Vector3(4.51f, -0.05f, 0.48f));
             if (!crate) return;
+            crate.transform.localRotation = Quaternion.Euler(0, 180, 0);
             var storage = crate.AddComponent<LastLightObject>();
             storage.kind = ObjectKind.Storage;
             storage.label = "塔屋储物箱";
@@ -41,10 +42,10 @@ namespace LastLight
         }
 
         private GameObject PlaceCrate(Transform parent, string objectName, Vector3 position)
-            => PlaceProp(parent, objectName, position, StorageAsset, new Vector2(.70f, .54f), ref crateMaterial);
+            => PlaceProp(parent, objectName, position, StorageAsset, new Vector2(.70f, .54f), ref crateMaterial, singleCrate: true);
 
         private static GameObject PlaceProp(Transform parent, string objectName, Vector3 position, string asset,
-            Vector2 dimensions, ref Material material)
+            Vector2 dimensions, ref Material material, bool singleCrate = false)
         {
             var prefab = Resources.Load<GameObject>(asset + "model");
             if (!prefab) return null;
@@ -53,6 +54,7 @@ namespace LastLight
             crate.transform.localPosition = position;
 
             GameObject visual = Instantiate(prefab, crate.transform);
+            if (singleCrate) LastLightChest.PrepareCrate(visual.transform);
             Renderer[] meshes = visual.GetComponentsInChildren<Renderer>();
             if (meshes.Length == 0)
             {
@@ -107,7 +109,7 @@ namespace LastLight
             return bounds;
         }
 
-        internal void OpenStorage(LastLightInventory storage) => ui.OpenStorage(storage);
+        internal void OpenStorage(LastLightInventory storage, LastLightChest chest) => ui.OpenStorage(storage, chest);
 
         internal void UseTowerBed()
         {

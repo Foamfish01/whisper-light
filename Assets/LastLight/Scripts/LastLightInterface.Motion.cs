@@ -32,6 +32,7 @@ namespace LastLight
                 case Page.Routes: return d.RouteButtons[focus];
                 case Page.Craft: return d.CraftButtons[focus];
                 case Page.Senses: return d.SenseButtons[focus];
+                case Page.Journal: return d.journal.rows[focus];
                 case Page.Pause: return d.PauseButtons[focus];
                 case Page.Options:
                     if (focus == LastLightOptions.CompassIndex) return d.CompassToggle;

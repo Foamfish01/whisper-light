@@ -14,7 +14,58 @@ namespace LastLight
         internal bool InPassage { get; private set; }
         internal bool Returning => returningToLight;
         internal float PassageDuration => returningToLight ? 3.75f : 2.15f;
-        internal float PassageAge => Time.unscaledTime-passageStart;
+        internal float PassageAge => Mathf.Max(0f,Time.unscaledTime-passageStart-fallDuration);
+        internal float FallFade => returningToLight && !landedInLight ?
+            Mathf.SmoothStep(0f,1f,Mathf.Clamp01((Time.unscaledTime-passageStart)/.37f)) : 0f;
+        private float fallDuration, fallSide;
+        private bool softFall, groundSound, passageSound;
+        private Vector3 fallStart, fallOffset;
+        private Quaternion fallRotation;
+
+        private void StartCollapse()
+        {
+            softFall=stereo || (useHeadTracking && poseValid);
+            fallDuration=softFall ? .85f : .96f;
+            groundSound=passageSound=false;
+            fallStart=viewMotion.position-head.position;
+            fallRotation=viewMotion.localRotation;
+            Vector3 forward=Vector3.ProjectOnPlane(head.forward,Vector3.up).normalized;
+            if (forward.sqrMagnitude<.01f) forward=transform.forward;
+            Vector3 right=Vector3.Cross(Vector3.up,forward);
+            var threat=LastLightActionTarget.Nearest(head.position);
+            fallSide=threat && Vector3.Dot(threat.transform.position-head.position,right)>0f ? -1f : 1f;
+            // The player capsule stays in place. Only the common parent of the two eyes falls.
+            float feet=controller.bounds.min.y;
+            float drop=Mathf.Clamp(head.position.y-feet-.27f,0f,softFall ? .54f : 1.62f);
+            fallOffset=Vector3.down*drop + (right*fallSide*.29f-forward*.15f)*(softFall ? .10f : 1f);
+            float reach=fallOffset.magnitude;
+            int hits=Physics.SphereCastNonAlloc(head.position,.16f,fallOffset.normalized,aimHits,
+                reach,~0,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<hits;i++)
+                if(!aimHits[i].collider.transform.IsChildOf(transform))
+                    reach=Mathf.Min(reach,Mathf.Max(0f,aimHits[i].distance-.035f));
+            fallOffset=Vector3.ClampMagnitude(fallOffset,reach);
+        }
+
+        private void PoseCollapse(float elapsed)
+        {
+            float impact=softFall ? .76f : .69f;
+            float t=Mathf.Clamp01(elapsed/impact);
+            float fall=softFall ? Mathf.SmoothStep(0f,1f,t) : t*t;
+            float settle=Mathf.Clamp01((elapsed-impact)/(fallDuration-impact));
+            float bounce=softFall ? 0f : Mathf.Sin(settle*Mathf.PI)*(1f-settle);
+            viewMotion.position=head.position+Vector3.Lerp(fallStart,fallOffset,fall)+Vector3.up*(.07f*bounce);
+            // Retain the tracked horizon, even when the wearer is turning during the transition.
+            viewMotion.localRotation=softFall ? Quaternion.Slerp(fallRotation,Quaternion.identity,fall) :
+                Quaternion.Slerp(fallRotation,Quaternion.Euler(14f-3f*bounce,0,-fallSide*(67f-6f*bounce)),
+                    .28f*t+.72f*fall);
+            if (elapsed>=impact && !groundSound)
+            {
+                groundSound=true;
+                PlayFootfall(.34f);
+                LastLightSfx.Play("land_body",.55f);
+            }
+        }
 
         internal bool MendLight(LastLightObject origin)
         {
@@ -33,6 +84,7 @@ namespace LastLight
             returningToLight=fallen;
             landedInLight=false;
             passageStart=Time.unscaledTime;
+            fallDuration=0f;
             // Freeze the world, but leave the image sharp and the two eyes aligned.
             paused=true;
             Time.timeScale=0;
@@ -42,22 +94,41 @@ namespace LastLight
             UpdateMotionBlur();
             if (fallen)
             {
+                StartCollapse();
                 Health=0;
                 lightScars=Mathf.Min(MaxScars,lightScars+1);
                 LightEnergy=Mathf.Min(LightEnergy,LightCapacity);
                 RequestProgressSave();
             }
-            LastLightSfx.Play(fallen ? "glade_note0" : "prism_ember",.43f,0);
+            if(!fallen) LastLightSfx.Play("prism_ember",.43f,0);
         }
 
         private void AdvancePassage(float now)
         {
             if (!InPassage) return;
-            float age=now-passageStart;
+            float elapsed=now-passageStart;
+            float age=elapsed-fallDuration;
+            if(returningToLight && !passageSound)
+            {
+                PoseCollapse(elapsed);
+                if (age<0f) return;
+                passageSound=true;
+                LastLightSfx.Play("glade_note0",.43f,0);
+            }
             if (!landedInLight && age >= (returningToLight ? 1.64f : .65f))
             {
                 landedInLight=true;
-                if (returningToLight) Respawn();
+                if (returningToLight)
+                {
+                    viewMotion.localPosition=Vector3.zero;
+                    viewMotion.localRotation=Quaternion.identity;
+                    if (!useHeadTracking || !poseValid)
+                    {
+                        pitch=0f;
+                        head.localRotation=Quaternion.identity;
+                    }
+                    Respawn();
+                }
                 LastLightSfx.Play(returningToLight ? "prism_cross" : "glade_note1",.39f,0);
             }
             if (age<PassageDuration) return;

@@ -7,7 +7,7 @@ namespace LastLight
     [DisallowMultipleComponent]
     public sealed partial class LastLightInterface : MonoBehaviour
     {
-        private enum Page { Play, Pause, Options, Backpack, Credits, Title, Slots, Craft, DeleteSlot, Routes, Senses, Atlas, Prologue }
+        private enum Page { Play, Pause, Options, Backpack, Credits, Title, Slots, Craft, DeleteSlot, Routes, Senses, Atlas, Journal, Prologue }
         private static readonly string[] IconNames = { "", "old-lantern", "hatchet", "hammer", "wood-pile", "stone-pile", "glow-shard", "campfire-kit", "hanging-lamp-kit", "beacon-kit" };
         private static readonly KeyCode[] NumberKeys = { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4,
             KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7, KeyCode.Alpha8 };
@@ -89,10 +89,18 @@ namespace LastLight
 
         internal void FinishPassage() => player.SetPaused(page != Page.Play);
 
-        internal void OpenStorage(LastLightInventory container)
+        private LastLightChest storageChest;
+        private float revealStorageAt;
+
+        internal void OpenStorage(LastLightInventory container, LastLightChest chest)
         {
             storage = container;
-            Show(Page.Backpack);
+            storageChest = chest;
+            if (!chest) { Show(Page.Backpack); return; }
+            chest.Move(true);
+            // Pause hazards immediately, but leave the world in focus during the hinge motion.
+            player.SetPaused(true, false);
+            revealStorageAt = Time.unscaledTime + LastLightChest.PanelDelay;
         }
 
         private void Show(Page next)
@@ -104,10 +112,13 @@ namespace LastLight
             }
 
             bool wasPlaying = page == Page.Play;
+            bool openingBox = wasPlaying && storage != null;
             page = next;
             if (page != Page.Backpack && storage != null)
             {
                 LastLightSfx.Play("chest_close", .54f);
+                if (storageChest) storageChest.Move(false);
+                storageChest = null;
                 storage = null;
             }
             focus = page == Page.Backpack ? inventory.Selected : 0;
@@ -116,7 +127,7 @@ namespace LastLight
             previousDirection = Vector2Int.zero;
             suppressMove = true;
             repeatAt = Time.unscaledTime;
-            if (wasPlaying != (page == Page.Play))
+            if (openingBox || wasPlaying != (page == Page.Play))
                 player.SetPaused(page != Page.Play);
             if (page != Page.Play && !EventSystem.current)
             {
@@ -129,6 +140,14 @@ namespace LastLight
 
         internal bool HandleInput()
         {
+            if (page == Page.Play && storage != null)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.E) ||
+                    Input.GetKeyDown(KeyCode.JoystickButton1) || Input.GetKeyDown(KeyCode.JoystickButton3) ||
+                    Input.GetKeyDown(KeyCode.JoystickButton7)) Show(Page.Play);
+                else if (Time.unscaledTime >= revealStorageAt) Show(Page.Backpack);
+                return true;
+            }
             if(page==Page.Prologue) { ReadStoryInput(); return true; }
             float horizontal=Input.GetAxisRaw("LLTasksX");
             bool taskTap=!horizontalLatched && Mathf.Abs(horizontal)>.55f && Mathf.Abs(Input.GetAxisRaw("LLGestureY"))<.5f;
@@ -141,10 +160,10 @@ namespace LastLight
                 if(openPad || Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.Escape) ||
                    Input.GetKeyDown(KeyCode.JoystickButton7) || Input.GetKeyDown(KeyCode.JoystickButton1) ||
                    Input.GetMouseButtonDown(1))CloseChart();
-                else ChartInput(Input.GetKeyDown(KeyCode.JoystickButton0));
+                else ChartInput(Input.GetKeyDown(KeyCode.JoystickButton0),taskTap ? (horizontal<0 ? -1 : 1) : 0);
                 return true;
             }
-            if((page==Page.Play || page==Page.Pause) && (openPad || Input.GetKeyDown(KeyCode.Tab)))
+            if((page==Page.Play && openPad) || ((page==Page.Play || page==Page.Pause) && Input.GetKeyDown(KeyCode.Tab)))
             { OpenChart(openPad);return true; }
             bool pausePad = Input.GetKeyDown(KeyCode.JoystickButton7);
             bool bagPad = Input.GetKeyDown(KeyCode.JoystickButton3);
@@ -172,8 +191,9 @@ namespace LastLight
                 bool main = Input.GetKeyDown(KeyCode.K) || taskTap && horizontal<0;
                 if (main || taskTap || Input.GetKeyDown(KeyCode.J))
                 {
-                    player.SelectJourney(main ? -1 : 1);
                     LastLightMenuButton.Sound();
+                    if(!main && !player.HasCommissionBook) { OpenJournal(true); return true; }
+                    player.SelectJourney(main ? -1 : 1);
                 }
                 for (int index = 0; index < NumberKeys.Length; index++)
                     if (Input.GetKeyDown(NumberKeys[index])) { gamepad = false; inventory.Select(index); }
@@ -192,7 +212,11 @@ namespace LastLight
             }
             Vector2 stick = new Vector2(Input.GetAxisRaw("LLMoveX"), -Input.GetAxisRaw("LLMoveY"));
             Vector2Int direction = Vector2Int.zero;
-            if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow))
+            float vertical=Input.GetAxisRaw("LLGestureY");
+            if (Mathf.Abs(horizontal)>.55f || Mathf.Abs(vertical)>.55f)
+                direction = Mathf.Abs(horizontal)>Mathf.Abs(vertical)
+                    ? new Vector2Int(horizontal<0?-1:1,0) : new Vector2Int(0,vertical<0?-1:1);
+            else if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow))
                 direction.x = Input.GetKey(KeyCode.LeftArrow) ? -1 : 1;
             else if (Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.DownArrow))
                 direction.y = Input.GetKey(KeyCode.UpArrow) ? 1 : -1;
@@ -218,6 +242,7 @@ namespace LastLight
         private void GoBack()
         {
             if(page==Page.Atlas){CloseChart();return;}
+            if(page==Page.Journal){CloseJournal();return;}
             if(page==Page.Craft && player.AtWorkshop(routeSource))
             {
                 menuStatus="";
@@ -288,6 +313,7 @@ namespace LastLight
                 else if (focus < Options.Labels.Length && delta.x != 0)
                     ChangeOption(focus, Options[focus] + Options.Step(focus) * delta.x);
             }
+            else if (page == Page.Journal) MoveJournal(delta);
             else if (page == Page.Senses) focus=Mathf.Clamp(focus-delta.y,0,left.SenseButtons.Length-1);
             else if (page == Page.Pause) focus = Mathf.Clamp(focus - delta.y, 0, left.PauseButtons.Length - 1);
             else if (page == Page.Title) focus = Mathf.Clamp(focus - delta.y, 0, left.TitleButtons.Length - 1);
@@ -303,6 +329,7 @@ namespace LastLight
             focus = index;
             switch (page)
             {
+                case Page.Journal: ChooseJournal(index); return;
                 case Page.Senses:
                     if(index==0) { player.SelectJourney(-1); Show(Page.Play); }
                     else if(index==1) { player.RecenterView(); Show(Page.Play); }
@@ -316,10 +343,11 @@ namespace LastLight
                     else GoBack();
                     return;
                 case Page.Pause:
-                    if (index==8) { player.RecenterView(); Show(Page.Play); }
+                    if (index==9) { player.RecenterView(); Show(Page.Play); }
                     else if (index==3) { player.SaveProgress(true); RefreshMenu(); }
                     else if (index==5) OpenChart(gamepad);
-                    else if (index==7) ReturnToTitle();
+                    else if (index==6) OpenJournal(false);
+                    else if (index==8) ReturnToTitle();
                     else
                     {
                         optionsHome = Page.Pause;

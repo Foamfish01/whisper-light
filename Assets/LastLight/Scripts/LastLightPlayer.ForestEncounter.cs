@@ -40,7 +40,7 @@ namespace LastLight
                 var site = new GameObject("林路资源点");
                 site.transform.position = PropGround(cachePoint);
                 var crate = PlaceProp(site.transform, "林路物资箱", Vector3.zero, StorageAsset,
-                    new Vector2(1.02f, .71f), ref crateMaterial);
+                    new Vector2(1.02f, .71f), ref crateMaterial, singleCrate: true);
                 if (!crate)
                 {
                     Destroy(site);

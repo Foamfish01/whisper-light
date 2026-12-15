@@ -105,6 +105,7 @@ namespace LastLight
                 case ObjectKind.HavenFire: titleText="归火";detail=done?"休整 · 灯火工坊 · 传送":"木 2  石 1  辉光 1";symbol=AtlasKind.Refuge;break;
                 case ObjectKind.HavenCache: detail=done?"物资已取走":"木 2  石 1  辉光 1";break;
                 case ObjectKind.BuiltLamp: symbol=AtlasKind.Lamp;detail="驱雾 · 补光 · 可回收"; break;
+                case ObjectKind.AnglerReward: symbol=AtlasKind.Star; detail="辉光 ×2"; break;
                 case ObjectKind.Wick: symbol=AtlasKind.Lamp;detail=done?"暖光 · 恢复光能":"借火 · 消耗 12 光能";break;
                 case ObjectKind.PatrolBrazier: symbol=AtlasKind.Lamp;detail=node.ResourceHint(this)??"恢复光能";break;
                 case ObjectKind.ForestWard: symbol=AtlasKind.Lamp;detail=done?"林路已明":"提灯驱雾";break;

@@ -109,7 +109,9 @@ namespace LastLight
 
         internal void SetDefeated(bool restored)
         {
+            if (Defeated) return;
             Defeated = true;
+            if (!restored) LastLightDeparture.Scatter(transform.position,new Color(.53f,.88f,1f));
             DefeatedAt = Time.time - (restored ? 3f : 0);
             ring.Hide();
             gameObject.SetActive(false);

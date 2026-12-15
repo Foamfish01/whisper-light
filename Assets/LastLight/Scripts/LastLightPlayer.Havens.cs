@@ -55,7 +55,7 @@ namespace LastLight
                 {
                     var ground = ForestGround(patrolTerrain,root.TransformPoint(x,0,z));
                     ground.y -= .045f;
-                    var prop=PlaceProp(root,label,root.InverseTransformPoint(ground),path,new Vector2(width,height),ref mat);
+                    var prop=PlaceProp(root,label,root.InverseTransformPoint(ground),path,new Vector2(width,height),ref mat, singleCrate: path == StorageAsset);
                     if (prop) fieldProps.AddRange(prop.GetComponentsInChildren<Renderer>());
                     return prop;
                 }
@@ -117,6 +117,7 @@ namespace LastLight
                 {
                     if (!Inventory.TryAddPatrolReward(2,1,1,Supply.Empty)) { SetProgressNotice("背包空间不足"); return false; }
                     source.completed=true;
+                    LastLightSfx.PlayAt("chest_open",source.transform.position,.67f);
                     LastLightSfx.PlayAt("pickup",source.transform.position,.62f);
                     SetProgressNotice("木 2 · 石 1 · 辉光 1");
                     RequestProgressSave();

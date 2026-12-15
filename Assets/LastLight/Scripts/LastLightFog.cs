@@ -54,6 +54,7 @@ namespace LastLight
             material.SetVector("_OffhandLantern", player.OffhandLantern);
             material.SetVector("_LanternGlow", player.LanternGlow);
             material.SetVector("_TrailLight", player.TrailLight);
+            material.SetVector("_WickReveal", player.WickReveal);
             material.SetInt("_BoltCount", player.AfterglowCount);
             if (player.AfterglowCount > 0) material.SetVectorArray("_BoltLights", player.FogEmbers);
             Texture2D built = player.BuiltLightMap;

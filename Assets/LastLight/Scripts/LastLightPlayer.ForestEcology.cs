@@ -152,14 +152,12 @@ namespace LastLight
                 if (!lights) { Destroy(root.gameObject); return null; }
                 lights.transform.localPosition = Vector3.up * 1.65f;
                 var main = lights.main;
-                main.maxParticles = 10;
+                main.maxParticles = 24;
                 main.cullingMode = ParticleSystemCullingMode.Pause;
-                main.startSize = new ParticleSystem.MinMaxCurve(.044f, .094f);
+                main.startSize = new ParticleSystem.MinMaxCurve(.115f, .235f);
                 var shape = lights.shape;
-                shape.radius = 2.10f;
-                shape.scale = new Vector3(1f, .56f, 1f);
-                var emission = lights.emission;
-                emission.rateOverTime = 1.7f;
+                shape.radius = 3.05f;
+                shape.scale = new Vector3(1f, .38f, 1f);
                 var noise = lights.noise;
                 noise.enabled = true;
                 noise.strength = .17f;
@@ -169,6 +167,9 @@ namespace LastLight
             }
             patch.root.position = position;
             patch.root.gameObject.SetActive(true);
+            var emission = patch.lights.emission;
+            emission.rateOverTime = 3.55f + ((seed >> 16) & 255) * (1.65f / 255f);
+            patch.lights.Simulate(3f, false, true, false);
             patch.lights.Play();
             int kind = (int)(seed % 9);
             patch.wildlife = kind <= 1 ? Wildlife.Jellyfish : kind <= 4 ? Wildlife.Spirit : Wildlife.Butterfly;

@@ -260,7 +260,9 @@ namespace LastLight
 
         internal void SetDefeated(bool loaded)
         {
+            if (Defeated) return;
             Defeated = true;
+            if (!loaded) LastLightDeparture.Scatter(transform.position + Vector3.up*.45f,new Color(.53f,.88f,1f));
             DefeatedAt = loaded ? Time.time - 3f : Time.time;
             warning.Hide();
             hitbox.enabled = false;

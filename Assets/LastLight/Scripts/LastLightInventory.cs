@@ -212,10 +212,12 @@ namespace LastLight
         private const string Prefix = "LastLight.UI.";
         internal const int MotionBlurIndex = 7;
         internal const int CompassIndex = 8;
-        internal const int Count = 9;
+        internal const int MusicIndex = 9;
+        internal const int Count = 10;
         internal const float MaxGuiScale = 1.10f;
-        internal readonly string[] Labels = { "视角灵敏度", "准星大小", "主音量", "画质等级", "步行摇晃", "手提灯亮度", "界面大小", "动态模糊", "任务罗盘" };
+        internal readonly string[] Labels = { "视角灵敏度", "准星大小", "主音量", "画质等级", "步行摇晃", "手提灯亮度", "界面大小", "动态模糊", "任务罗盘", "配乐音量" };
         private readonly float[] values = new float[Count];
+        internal float Music => values[MusicIndex];
         internal float Look => values[0];
         internal float Crosshair => values[1];
         internal float WalkBob => values[4];
@@ -227,7 +229,7 @@ namespace LastLight
 
         internal LastLightOptions()
         {
-            float[] defaults = { 1f, 22f, 1f, QualitySettings.GetQualityLevel(), 0.65f, 1f, 1f, 0f, 1f };
+            float[] defaults = { 1f, 22f, 1f, QualitySettings.GetQualityLevel(), 0.65f, 1f, 1f, 0f, 1f, .8f };
             for (int index = 0; index < values.Length; index++)
                 Set(index, PlayerPrefs.GetFloat(Prefix + index, defaults[index]), false);
         }

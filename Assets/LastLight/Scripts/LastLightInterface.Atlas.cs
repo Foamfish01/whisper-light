@@ -190,6 +190,7 @@ namespace LastLight
             dragChart=false;
             LastLightSfx.Play("glade_paper",.36f,.05f);
             Show(chartReturn);
+            if (chartReturn==Page.Pause) { focus=5; RefreshMenu(); }
         }
         private void Toast(string value)
         {
@@ -272,13 +273,11 @@ namespace LastLight
         }
         private void ChangeZoom(float amount,Vector2 pivot)
         {
-            if(shownLevel==0)return;
             zoomAnchor=pivot;
             goalSpan=Mathf.Clamp(goalSpan*Mathf.Exp(-amount),24,MaxSpan);
         }
         private void DriveChart(Vector2 pan,float zoom,float dt)
         {
-            if(shownLevel==0)return;
             if(pan.sqrMagnitude>.042f || Mathf.Abs(zoom)>.20f)
             {
                 chartCursor=zoomAnchor=Vector2.zero;
@@ -287,28 +286,27 @@ namespace LastLight
                 if(Mathf.Abs(zoom)>.20f)ChangeZoom(zoom*1.96f*dt,Vector2.zero);
             }
         }
-        private void ChartInput(bool padConfirm)
+        private void ChartInput(bool padConfirm, int tenderStep)
         {
             bool leftB=Input.GetKeyDown(KeyCode.JoystickButton4),rightB=Input.GetKeyDown(KeyCode.JoystickButton5);
-            if(leftB || rightB || padConfirm || Input.GetKeyDown(KeyCode.JoystickButton2) ||
-                Input.GetKeyDown(KeyCode.JoystickButton3) || Input.GetKeyDown(KeyCode.JoystickButton8) ||
-                Input.GetKeyDown(KeyCode.JoystickButton9)) {chartCursor=Vector2.zero;}
-            if(leftB||rightB) { SetTender(payWith+(leftB?-1:1));LastLightMenuButton.Sound(); }
+            if (leftB != rightB) tenderStep = leftB ? -1 : 1;
+            bool buy = Input.GetKeyDown(KeyCode.JoystickButton2) || Input.GetKeyDown(KeyCode.X);
+            bool home = Input.GetKeyDown(KeyCode.JoystickButton3) || Input.GetKeyDown(KeyCode.Space);
+            bool filter = Input.GetKeyDown(KeyCode.T) || Input.GetKeyDown(KeyCode.JoystickButton8);
+            bool clear = Input.GetKeyDown(KeyCode.Backspace) || Input.GetKeyDown(KeyCode.JoystickButton9);
+            var pan = new Vector2(Input.GetAxisRaw("LLMoveX"), -Input.GetAxisRaw("LLMoveY"));
+            float zoom = -Input.GetAxisRaw("LLLookY");
+            if (ChartPad(pan,zoom,Time.unscaledDeltaTime,padConfirm,tenderStep,buy,home,filter,clear)) return;
             if(Input.GetKeyDown(KeyCode.Alpha1))SetTender(0);
             if(Input.GetKeyDown(KeyCode.Alpha2))SetTender(1);
             if(Input.GetKeyDown(KeyCode.Alpha3))SetTender(2);
-            if(Input.GetKeyDown(KeyCode.JoystickButton2)||Input.GetKeyDown(KeyCode.X))BuyChart();
-            if(Input.GetKeyDown(KeyCode.JoystickButton3)||Input.GetKeyDown(KeyCode.Space))RecenterChart();
-            if(Input.GetKeyDown(KeyCode.T)||Input.GetKeyDown(KeyCode.JoystickButton8))FilterChart(1);
-            if(Input.GetKeyDown(KeyCode.Backspace)||Input.GetKeyDown(KeyCode.JoystickButton9)){RemoveMark();return;}
-            if(shownLevel==0)return;
             Vector2 mouse=Input.mousePosition;
             var d=player.stereo && mouse.x>=Screen.width*.5f?right:left;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(d.atlas.map,mouse,null,out var local);
             bool inside=OnPaper(local,4) && !(local.y<-155 && local.x>128);
             bool moved=(mouse-lastMouse).sqrMagnitude>.1f;lastMouse=mouse;
             if(inside && (moved || Input.GetMouseButtonDown(0) || Input.mouseScrollDelta.y!=0))
-            chartCursor=local;
+            { gamepad=false; chartCursor=local; }
             if(inside && Input.GetMouseButtonDown(0))
             {
                 dragChart=true;mouseTravel=false;grabCenter=chartCenter;grabAt=local;
@@ -322,22 +320,46 @@ namespace LastLight
             if(inside && !dragChart && Input.mouseScrollDelta.y!=0)ChangeZoom(Input.mouseScrollDelta.y*.26f,local);
             bool click=dragChart && Input.GetMouseButtonUp(0) && !mouseTravel && inside;
             if(!Input.GetMouseButton(0))dragChart=false;
-            var pan=new Vector2(Input.GetAxisRaw("LLMoveX"),-Input.GetAxisRaw("LLMoveY"));
+            pan=Vector2.zero;
             if(Input.GetKey(KeyCode.W)||Input.GetKey(KeyCode.UpArrow))pan.y=1;
             if(Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow))pan.y=-1;
             if(Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow))pan.x=1;
             if(Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow))pan.x=-1;
-            float zoom=-Input.GetAxisRaw("LLLookY");
+            zoom=0;
             if(Input.GetKey(KeyCode.Equals)||Input.GetKey(KeyCode.KeypadPlus))zoom=1;
             if(Input.GetKey(KeyCode.Minus)||Input.GetKey(KeyCode.KeypadMinus))zoom=-1;
             DriveChart(pan,zoom,Mathf.Min(.06f,Time.unscaledDeltaTime));
-            if(click || padConfirm || Input.GetKeyDown(KeyCode.Return))
+            if((click && shownLevel>0) || Input.GetKeyDown(KeyCode.Return))
             {
-                if(padConfirm)chartCursor=Vector2.zero;
+                if(shownLevel==0) { BuyChart(); return; }
                 ProjectPlaces();
                 ToggleMark();
             }
         }
+        // Read the controller before the mouse. A stationary desktop pointer must not take
+        // the reticle away from the centre of either eye while the map is open.
+        private bool ChartPad(Vector2 pan,float zoom,float dt,bool confirm,int tenderStep,
+            bool buy,bool home,bool filter,bool clear)
+        {
+            if (pan.sqrMagnitude<=.042f && Mathf.Abs(zoom)<=.20f && !confirm && tenderStep==0 &&
+                !buy && !home && !filter && !clear) return false;
+            gamepad=true;
+            dragChart=false;
+            chartCursor=zoomAnchor=Vector2.zero;
+            if (tenderStep!=0 && shownLevel<LastLightPlayer.AtlasSheets)
+            {
+                SetTender(payWith+tenderStep);
+                LastLightMenuButton.Sound();
+            }
+            if (home) RecenterChart();
+            else DriveChart(pan,zoom,Mathf.Min(.06f,dt));
+            if (filter) FilterChart(1);
+            if (clear) RemoveMark();
+            else if (buy || (confirm && shownLevel==0)) BuyChart();
+            else if (confirm) { ProjectPlaces(); ToggleMark(); }
+            return true;
+        }
+
         private void PlotCenter()
         {
             if(player.HasAtlasMark){ RemoveMark();return; }
@@ -372,6 +394,7 @@ namespace LastLight
             plotted.Clear();shownPlaces.Clear();
             int previous=hoverSite;hoverSite=-1;
             underCursor=MapWorld(chartCursor);
+            if (shownLevel==0) return;
             float best=16*16;
             for(int i=0;i<places.Count;i++)
             {
@@ -420,7 +443,11 @@ namespace LastLight
         {
             bool known=shownLevel>0;
             a.veil.gameObject.SetActive(!known);
-            if(!known)a.rose.rectTransform.localScale=Vector3.one*(1+.039f*Mathf.Sin(now*1.6f));
+            if(!known)
+            {
+                a.veil.anchoredPosition=Vector2.ClampMagnitude(MapScreen(player.AtlasHome),110f);
+                a.rose.rectTransform.localScale=Vector3.one*(1+.039f*Mathf.Sin(now*1.6f))*Mathf.Clamp(Mathf.Sqrt(160f/span),.68f,1.4f);
+            }
             a.scaleBar.sizeDelta=new Vector2(Scales[scaleStep]*PaperW/span,1.4f);
             if(a.lastStep!=scaleStep){a.lastStep=scaleStep;a.scale.text=Scales[scaleStep]+" m";}
             a.filterText.text=Legends[legend];
@@ -477,6 +504,8 @@ namespace LastLight
                 (chartCenter-player.AtlasHome).sqrMagnitude<=radiusShown*radiusShown);
             a.plotText.text=player.HasAtlasMark?"移除灯标":"标记图心";
             a.buyButton.interactable=now-unrollAt>=1.35f;
+            Emphasize(a.buy,gamepad && !known);
+            Emphasize(a.plot,gamepad && known && a.plotButton.interactable);
             a.hint.text=now<toastEnd?atlasToast:"";
         }
     }

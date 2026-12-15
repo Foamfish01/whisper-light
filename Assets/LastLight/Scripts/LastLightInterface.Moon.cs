@@ -177,7 +177,7 @@ namespace LastLight
             bool story=page==Page.Prologue;
             bool home=page==Page.Title || page==Page.Slots || page==Page.DeleteSlot ||
                       (page==Page.Options && optionsHome==Page.Title);
-            float gain=story ? .29f : home ? .225f : 0;
+            float gain=Options.Music * (story ? .29f : home ? .225f : 0);
             if(moonMusic.clip && (gain>0 || moonMusic.isPlaying))
             {
                 if(!moonMusic.isPlaying) moonMusic.Play();

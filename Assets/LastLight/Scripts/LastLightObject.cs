@@ -23,7 +23,10 @@ namespace LastLight
 
         private void Start()
         {
-            if (kind != ObjectKind.ForestTowerBeacon && kind != ObjectKind.LakeTowerBeacon)
+            if (kind == ObjectKind.Storage || kind == ObjectKind.PatrolChest || kind == ObjectKind.GuardedSupplies ||
+                kind == ObjectKind.ShedReserve || kind == ObjectKind.HavenCache)
+                LastLightChest.Attach(this);
+            if (kind != ObjectKind.ForestTowerBeacon && kind != ObjectKind.LakeTowerBeacon && kind != ObjectKind.AnglerReward)
                 LastLightInteractionHalo.Attach(this);
         }
 
@@ -52,7 +55,20 @@ namespace LastLight
             }
         }
 
+        internal void RestoreChest(bool claimed)
+        {
+            completed = claimed;
+            if (TryGetComponent<LastLightChest>(out var chest)) chest.Restore(claimed);
+        }
+
         public bool Use(LastLightPlayer player)
+        {
+            if (!TryUse(player)) return false;
+            if (completed && TryGetComponent<LastLightChest>(out var chest)) chest.Move(true);
+            return true;
+        }
+
+        private bool TryUse(LastLightPlayer player)
         {
             if (kind == ObjectKind.HavenSeat || kind == ObjectKind.HavenCache || kind == ObjectKind.HavenFire)
                 return player.UseHaven(this);
@@ -80,7 +96,7 @@ namespace LastLight
                 case ObjectKind.Storage:
                     if (storage == null) return false;
                     LastLightSfx.PlayAt("chest_open", transform.position, .74f);
-                    player.OpenStorage(storage);
+                    player.OpenStorage(storage, GetComponent<LastLightChest>());
                     return true;
                 case ObjectKind.PierRepair:
                     return player.RepairShorePier(this);
@@ -144,7 +160,7 @@ namespace LastLight
         {
             if (kind == ObjectKind.ShedReserve)
             {
-                completed = stage > 0;
+                RestoreChest(stage > 0);
                 return;
             }
             HarvestStage = stage;

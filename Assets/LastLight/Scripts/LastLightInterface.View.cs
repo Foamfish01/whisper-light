@@ -73,7 +73,8 @@ namespace LastLight
             internal Text SlotStatus, CraftStatus, RouteTitle, RouteStatus;
             internal readonly Image[] RouteButtons = new Image[8], RouteLights = new Image[8];
             internal readonly Text[] RouteNames = new Text[8];
-            internal readonly Image[] PauseButtons = new Image[9], SenseButtons = new Image[5];
+            internal readonly JournalPanel journal = new JournalPanel();
+            internal readonly Image[] PauseButtons = new Image[10], SenseButtons = new Image[5];
             internal readonly Text[] SenseCaptions = new Text[5];
             internal readonly Image[] OptionRows = new Image[OptionsBack + 1];
             internal readonly Slider[] Sliders = new Slider[LastLightOptions.Count];
@@ -153,16 +154,16 @@ namespace LastLight
                 d.Hotbar[index] = MakeCell(d.Quickbar, Bottom, CellX(index), CellSize * 0.5f, index, false);
 
             RectTransform panel = Window(d, Page.Pause, "已暂停", 636, 485);
-            string[] actions = { "返回游戏", "设置", "视野与体感", "保存进度", "背包", "山谷舆图", "素材鸣谢", "主菜单" };
+            string[] actions = { "返回游戏", "设置", "视野与体感", "保存进度", "背包", "山谷舆图", "任务簿", "素材鸣谢", "主菜单" };
             for (int index = 0; index < actions.Length; index++)
             {
                 int action = index;
-                d.PauseButtons[index] = Action(panel, actions[index], Top, 135, -91 - index * 46, 294, 38, () => Activate(action));
+                d.PauseButtons[index] = Action(panel, actions[index], Top, 135, -81 - index * 41, 294, 36, () => Activate(action));
             }
 
             d.PoseReadout = Label(panel, "", Center, -173, 157, 221, 27, 17, Gold);
             Plate(panel, "Recenter backing", Center, -173, -99, 181, 38, new Color32(10, 24, 30, 236)).raycastTarget = false;
-            d.PauseButtons[8] = Action(panel, "视角回中", Center, -173, -99, 183, 40, () => Activate(8));
+            d.PauseButtons[9] = Action(panel, "视角回中", Center, -173, -99, 183, 40, () => Activate(9));
             d.PauseNotice = Label(panel, "", Bottom, 135, 33, 308, 26, 15, Muted);
             panel = Window(d, Page.Senses, "视野与体感", 458, 362);
             for (int i=0; i<d.SenseButtons.Length; i++)
@@ -175,7 +176,7 @@ namespace LastLight
             for (int index = 0; index < Options.Labels.Length; index++)
             {
                 int option = index;
-                Image row = d.OptionRows[index] = Plate(panel, "Setting row", Top, 0, -72 - index * 41, 476, 37, Color.clear);
+                Image row = d.OptionRows[index] = Plate(panel, "Setting row", Top, 0, -72 - index * 37, 476, 34, Color.clear);
                 Frame(row.transform, actionPanel, Tile, 1.16f).name = "Setting surface";
                 Frame(row.transform, actionFrame, WindowBorder, 1.16f);
                 Label(row.transform, Options.Labels[index], Center, -158, 0, 128, 30, 16, Paper, TextAnchor.MiddleLeft);
@@ -212,6 +213,7 @@ namespace LastLight
             d.StorageOpacity = d.StoragePanel.gameObject.AddComponent<CanvasGroup>();
             BuildWorkshopAndTitle(d);
             BuildChart(d);
+            BuildJournal(d);
 
             panel = Window(d, Page.Credits, "素材鸣谢", 574, 408);
             Label(panel, "界面与准星 · Kenney\n物品图标 · Delapouite、Lorc / Game-icons.net\n装备 · Poly Haven　　　 雾灵 · seyXR", Top,
@@ -587,6 +589,7 @@ namespace LastLight
             d.Hud.gameObject.SetActive(page == Page.Play);
             d.Scrim.gameObject.SetActive(page != Page.Play);
             RefreshExtraPage(d);
+            if (page==Page.Journal) RefreshJournal(d.journal);
             for (int index = 0; index < d.Menus.Length; index++)
             {
                 bool visible = index == (int)page - 1;

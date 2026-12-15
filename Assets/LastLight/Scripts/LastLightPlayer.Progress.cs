@@ -189,7 +189,7 @@ namespace LastLight
             RestoreBuiltLights(data.lights);
             RestoreBinding(data.haven);
             RestoreAtlas(data);
-            if (data.commission > 0) trackedJob = CanTrack(data.commission-1) ? data.commission-1 : -1;
+            if (data.commission > 0) trackedJob = CanQueue(data.commission-1) ? data.commission-1 : -1;
             followMain = data.mainRoute;
             ui.DeferPin = data.deferPin && HasAtlasMark;
             lightScars = Mathf.Clamp(data.lightScars, 0, MaxScars);
@@ -246,21 +246,21 @@ namespace LastLight
         {
             if (forestGuard && (world.ContainsKey(WispId) || world.ContainsKey(CacheId)))
                 forestGuard.SetDefeated(true);
-            if (forestCache) forestCache.completed = world.ContainsKey(CacheId);
+            if (forestCache) forestCache.RestoreChest(world.ContainsKey(CacheId));
             if (forestWard && world.ContainsKey(WardId)) IgniteForestWard(true);
 
             if (forestBoss && (world.ContainsKey(ForestBossId) || world.ContainsKey(ForestTowerId)))
-                forestBoss.SetDefeated();
+                forestBoss.SetDefeated(true);
             if (forestTowerBeacon && world.ContainsKey(ForestTowerId)) IgniteForestTower(true);
-            if (forestSideLamp && world.ContainsKey(ForestSideLampId)) BeginTowerLamp(forestSideLamp.beacon, 1.6f);
+            if (forestSideLamp && world.ContainsKey(ForestSideLampId)) BeginTowerLamp(forestSideLamp.beacon, 1.6f, true);
             if (forestTrailLamp && world.ContainsKey(GuideLampId))
             {
-                BeginTowerLamp(forestTrailLamp.beacon, 1.7f);
+                BeginTowerLamp(forestTrailLamp.beacon, 1.7f, true);
                 forestTrailLamp.completed = true;
             }
 
             if (lakeGuard && (world.ContainsKey(LakeGuardId) || world.ContainsKey(LakeTowerId)))
-                lakeGuard.SetDefeated();
+                lakeGuard.SetDefeated(true);
             if (lakeBeacon && world.ContainsKey(LakeTowerId)) IgniteLakeTower(true);
             if (trailSupply && world.ContainsKey(SupplyLampId)) IgniteTrailSupply(true);
             if (pierDeck && world.ContainsKey(PierId)) RestoreShorePier();
@@ -271,7 +271,7 @@ namespace LastLight
             foreach(var h in havens)
             {
                 if(!h.fire) continue;
-                h.cache.completed = world.ContainsKey("haven."+h.id+".cache");
+                h.cache.RestoreChest(world.ContainsKey("haven."+h.id+".cache"));
                 if(world.ContainsKey("haven."+h.id+".lit")) IgniteHaven(h,true);
             }
             if (shoreAngler && world.ContainsKey(AnglerId))

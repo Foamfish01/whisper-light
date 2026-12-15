@@ -7,7 +7,7 @@ namespace LastLight
         private const string ForestLifeAssets = "LastLightForestLife/";
         private Transform woodlandReclaimed;
         private Transform woodlandShedLamp;
-        private Material woodlandFlowers, woodlandDandelion, woodlandStump, woodlandSpirit, woodlandButterfly;
+        private Material woodlandFlowers, woodlandStump, woodlandSpirit, woodlandButterfly;
 
         internal Vector4 WoodlandLantern { get; private set; }
         internal Vector4 WoodlandShedGlow { get; private set; }
@@ -100,12 +100,10 @@ namespace LastLight
 
             for (int i = 0; i < 7; i++)
             {
+                if (i % 3 == 0) continue;
                 float turn = angle + i * 137.5f;
                 if (!TryWoodlandFlower(terrain, point, turn, i, out Vector3 spot)) continue;
-                if (i % 3 == 0)
-                    PlaceWoodlandProp(patch, "Dandelion", "林缘金花", spot, .62f + i % 2 * .12f, turn, ref woodlandDandelion);
-                else
-                    PlaceWoodlandProp(patch, "Flowers", "林缘金花", spot, .44f + i % 2 * .07f, turn, ref woodlandFlowers);
+                PlaceWoodlandProp(patch, "Flowers", "林缘金花", spot - Vector3.up * .025f, .44f + i % 2 * .07f, turn, ref woodlandFlowers);
             }
 
             if (motes)
@@ -172,26 +170,49 @@ namespace LastLight
             if (!drifter.Initialize(prefab, clip, material, head, terrain, phase, spirit, size)) Destroy(actor);
         }
 
-        private static ParticleSystem AddWoodlandMotes(Transform patch)
+        private Material fireflyMaterial;
+        private ParticleSystem AddWoodlandMotes(Transform patch)
         {
             var motes = LastLightWorldParticles.Create(patch, "林间萤火");
             if (!motes) return null;
             motes.transform.localPosition = new Vector3(0f, 1.06f, 0f);
             var main = motes.main;
             main.loop = true;
-            main.maxParticles = 11;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.maxParticles = 18;
+            if (!fireflyMaterial)
+            {
+                var shader = Resources.Load<Shader>("LastLightFirefly");
+                if (shader && shader.isSupported) fireflyMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            }
+            if (fireflyMaterial)
+            {
+                var renderer = motes.GetComponent<ParticleSystemRenderer>();
+                renderer.sharedMaterial = fireflyMaterial;
+                renderer.SetActiveVertexStreams(new System.Collections.Generic.List<ParticleSystemVertexStream>
+                {
+                    ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color,
+                    ParticleSystemVertexStream.UV, ParticleSystemVertexStream.StableRandomX
+                });
+                var life = motes.colorOverLifetime;
+                life.color = new Gradient {
+                    colorKeys = new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
+                    alphaKeys = new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .23f),
+                        new GradientAlphaKey(.88f, .68f), new GradientAlphaKey(0, 1) }
+                };
+            }
             main.gravityModifier = 0f;
             main.startLifetime = new ParticleSystem.MinMaxCurve(3f, 5f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(.06f, .18f);
             main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, .73f, .31f, .61f), new Color(1f, .91f, .66f, .91f));
-            main.startSize = new ParticleSystem.MinMaxCurve(.045f, .096f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.115f, .225f);
             var shape = motes.shape;
             shape.enabled = true;
             shape.shapeType = ParticleSystemShapeType.Sphere;
             shape.radius = 1.03f;
             var emission = motes.emission;
             emission.enabled = true;
-            emission.rateOverTime = 2.6f;
+            emission.rateOverTime = 3.7f;
             motes.Play();
             return motes;
         }

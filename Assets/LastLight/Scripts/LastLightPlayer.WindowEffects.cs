@@ -12,7 +12,7 @@ namespace LastLight
         private bool closeToPost;
         private Vector3 glowFrom,glowTo;
         private int callIndex;
-        private bool ShowWindowMagic => closeToPost || Time.time-glowAt<1.05f || drainAt>0f;
+        private bool ShowWindowMagic => transferring!=null || closeToPost || Time.time-glowAt<1.05f || drainAt>0f;
 
         // A full lantern shot leaves a short-lived refuge. No passive damage,
         // and only the new roaming spirits retreat. Story encounters stay intact.
@@ -239,6 +239,7 @@ namespace LastLight
         private void DrawWindowMagic(LastLightPrism fx)
         {
             float now=Time.time;
+            DrawWick(fx);
             if(now-glowAt<1.05f)fx.PostFlight(glowFrom,glowTo,(now-glowAt)/1.05f,false);
             if(!closeToPost || !WindowAvailable)return;
             for (int j=20;j<patrols.Length;j++)

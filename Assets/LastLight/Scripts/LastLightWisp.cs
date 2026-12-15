@@ -256,7 +256,9 @@ namespace LastLight
 
         internal void SetDefeated(bool restored = false)
         {
+            if (Defeated) return;
             Defeated = true;
+            if (!restored) LastLightDeparture.Scatter(transform.position,new Color(.53f,.88f,1f));
             DefeatedAt = restored ? Time.time - 2.2f : Time.time;
             hitbox.enabled = false;
             body.gameObject.SetActive(false);

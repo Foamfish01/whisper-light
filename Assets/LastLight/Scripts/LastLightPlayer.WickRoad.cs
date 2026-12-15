@@ -9,6 +9,10 @@ namespace LastLight
             internal string id;
             internal Vector3 at;
             internal LastLightObject node;
+            internal float transferAt;
+            internal Vector3 from;
+            internal MeshRenderer[] glass;
+            internal MaterialPropertyBlock tint;
             internal Wick(string key,float x,float z) { id=key; at=new Vector3(x,0,z); }
         }
         private readonly Wick[] wicks = {
@@ -21,6 +25,10 @@ namespace LastLight
         };
         private int warmWicks;
         private Material wickCold, wickWarm;
+        private const float WickSeconds=1.35f;
+        private Wick transferring;
+        internal Vector4 WickReveal { get; private set; }
+        private static readonly Color WickGold = new Color(1f,.64f,.28f);
         private void InstallWickRoad()
         {
             foreach (var w in wicks)
@@ -77,17 +85,78 @@ namespace LastLight
             node.completed = true;
             warmWicks++;
             var lamp=node.beacon;
-            lamp.color=new Color(1f,.64f,.28f);
-            lamp.range=8f; lamp.intensity=1.76f;
+            if (restored)
+            {
+                FinishWick(node);
+                return;
+            }
+            // Commit payment once. Only the spreading light waits for the animation.
+            if (transferring!=null) CompleteTransferLight();
+            transferring=System.Array.Find(wicks,w=>w.node==node);
+            if (transferring==null) { FinishWick(node); RebuildLightMap(); return; }
+            transferring.glass=node.GetComponentsInChildren<MeshRenderer>(true);
+            transferring.tint=new MaterialPropertyBlock();
+            transferring.from=Inventory.MainHand==Supply.Lantern ? heldItem.LightPosition :
+                Inventory.Offhand==Supply.Lantern ? offhandItem.LightPosition :
+                    viewMotion.position+viewMotion.forward*.68f-Vector3.up*.24f;
+            transferring.transferAt=Time.time;
+            LastLightSfx.PlayAt("prism_link",lamp.transform.position,.52f);
+            LastLightSfx.PlayAfter("prism_ember",.41f,.44f,lamp.transform.position);
+            RequestProgressSave();
+        }
+
+        private void FinishWick(LastLightObject node)
+        {
+            var lamp=node.beacon;
+            lamp.color=WickGold;
+            lamp.range=8f;
+            lamp.intensity=1.76f;
             rechargeLamps.RemoveAll(s=>s.lamp==lamp);
             RegisterLamp(lamp,7f);
-            foreach(var r in node.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial=wickWarm;
-            if (restored) return;
-            DrawLanternBolt(viewMotion.position,viewMotion.forward,lamp.transform.position,Vector3.up,false,true,true);
-            LastLightSfx.PlayAt("prism_link",lamp.transform.position,.6f);
-            LastLightSfx.PlayAfter("prism_ember",.14f,.41f,lamp.transform.position);
+            foreach(var r in node.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                r.SetPropertyBlock(null);
+                r.sharedMaterial=wickWarm;
+            }
+        }
+
+        private void CompleteTransferLight()
+        {
+            FinishWick(transferring.node);
+            transferring.glass=null;
+            transferring.tint=null;
+            transferring=null;
+            WickReveal=Vector4.zero;
             RebuildLightMap();
-            RequestProgressSave();
+        }
+
+        private void TickWick(float now)
+        {
+            var w=transferring;
+            if (w==null) return;
+            float t=(now-w.transferAt)/WickSeconds;
+            if (t>=1f) { CompleteTransferLight(); return; }
+            var lamp=w.node.beacon;
+            float warm=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.2f,.87f,t));
+            float pulse=Mathf.Sin(Mathf.PI*Mathf.InverseLerp(.22f,.85f,t));
+            var tint=Color.Lerp(new Color(.27f,.77f,1f),WickGold,warm);
+            lamp.color=Color.Lerp(tint,new Color(1f,.94f,.79f),pulse*.56f);
+            lamp.range=Mathf.Lerp(6,8,warm)+pulse*.8f;
+            lamp.intensity=Mathf.Lerp(1.12f,1.76f,warm)+pulse*.75f;
+            Color glass=Color.Lerp(wickCold.GetColor("_EmissionColor"),wickWarm.GetColor("_EmissionColor"),warm);
+            w.tint.SetColor("_EmissionColor",glass+new Color(1f,.83f,.5f)*pulse*1.65f);
+            foreach(var r in w.glass) if(r) r.SetPropertyBlock(w.tint);
+            Vector3 p=lamp.transform.position;
+            WickReveal=new Vector4(p.x,p.y,p.z,13f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.26f,1f,t)));
+        }
+
+        private void DrawWick(LastLightPrism fx)
+        {
+            if (transferring==null) return;
+            float age=Time.time-transferring.transferAt;
+            var lamp=transferring.node.beacon;
+            if (age<.42f)fx.PostFlight(transferring.from,lamp.transform.position,age/.42f,false);
+            if (age>.32f)fx.PostChord(lamp.transform.position,lamp.color,Mathf.Clamp01((age-.32f)/1.03f),false);
         }
 
         private bool GuideHomes(out (string completed,string destination,Transform target,string landmark) guide)

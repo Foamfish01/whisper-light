@@ -27,6 +27,7 @@ namespace LastLight
         private MaterialPropertyBlock surface;
         private ParticleSystem impact, lureGlow;
         private LastLightObject reward;
+        private ParticleSystem treasure;
         private PlayableGraph graph;
         private AnimationMixerPlayable mixer;
         private readonly AnimationClipPlayable[] motions = new AnimationClipPlayable[3];
@@ -304,20 +305,47 @@ namespace LastLight
             if (lureGlow) lureGlow.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             surface.SetColor("_EmissionColor", Color.black);
             skin.SetPropertyBlock(surface);
-            SetPose(2, 2.85f, 1f);
-            body.localRotation = Quaternion.Euler(8f, 0f, -27f);
+            reaction?.ResetPose();
+            if (graph.IsValid()) graph.Stop();
+            GetComponent<LastLightActionTarget>().enabled=false;
+            var pickup=GetComponent<SphereCollider>();
+            pickup.center=Vector3.zero;
+            pickup.radius=.43f;
+            pickup.enabled=!claimed;
             transform.position = new Vector3(transform.position.x, Floor(transform.position) + .62f, transform.position.z);
             reward = gameObject.AddComponent<LastLightObject>();
             reward.kind = ObjectKind.AnglerReward;
             reward.label = "诱灯鱼留下的辉光";
             reward.completed = claimed;
+            LastLightDeparture.Fade(body,restored,new Color(.26f,.96f,.82f));
+            if (claimed) return;
+            treasure=LastLightWorldParticles.Create(transform,"浅滩余辉");
+            if (!treasure) return;
+            var main=treasure.main;
+            main.loop=true;
+            main.playOnAwake=true;
+            main.prewarm=true;
+            main.maxParticles=22;
+            main.startLifetime=new ParticleSystem.MinMaxCurve(.68f,1.2f);
+            main.startSpeed=new ParticleSystem.MinMaxCurve(.045f,.19f);
+            main.startSize=new ParticleSystem.MinMaxCurve(.064f,.17f);
+            main.startColor=new ParticleSystem.MinMaxGradient(new Color(.37f,1f,.91f),new Color(1f,.89f,.42f));
+            main.gravityModifier=-.027f;
+            var shape=treasure.shape;
+            shape.enabled=true;shape.shapeType=ParticleSystemShapeType.Sphere;shape.radius=.104f;
+            var emission=treasure.emission;
+            emission.enabled=true;emission.rateOverTime=20;
+            treasure.Play();
         }
 
         internal bool TakeReward(LastLightPlayer from)
         {
-            if (!RewardClaimed && from.Inventory.TryAdd(Supply.GlowShard, 2))
+            if (Defeated && reward && !RewardClaimed && from.Inventory.TryAdd(Supply.GlowShard, 2))
             {
                 reward.completed = true;
+                GetComponent<SphereCollider>().enabled=false;
+                if (treasure) treasure.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+                from.RequestProgressSave();
                 LastLightSfx.Play("pickup", .62f);
                 return true;
             }

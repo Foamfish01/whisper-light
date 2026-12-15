@@ -2,9 +2,9 @@
 
 > 今夜山中无月。若你在水里见到它，烦请捎它回来。
 
-**[下载 Windows 64 位免安装版（1.0.1）](https://github.com/Foamfish01/whisper-light/releases/download/v1.0.1/JuYueGuiShan-1.0.1-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/Foamfish01/whisper-light/releases/tag/v1.0.1)　·　[玩家手册](Docs/游戏说明书.md)　·　[可选体感设备](Hardware/README.md)
+**[进入游戏官网](https://foamfish01.github.io/whisper-light/)**　·　**[下载 Windows 64 位免安装版（1.0.1）](https://github.com/Foamfish01/whisper-light/releases/download/v1.0.1/JuYueGuiShan-1.0.1-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/Foamfish01/whisper-light/releases/tag/v1.0.1)　·　[玩家手册](Docs/游戏说明书.md)　·　[可选体感设备](Hardware/README.md)
 
-![掬月归山主菜单](Docs/Images/title.png)
+[![星夜山谷与守灯塔，点击进入游戏官网](Website/media/night.webp)](https://foamfish01.github.io/whisper-light/)
 
 很久以前，月亮坠落过一次。那夜星火散入群山，草木得灵，鸟兽成形，唯有人间从此长夜。人们筑起高塔，以灯火代替月亮。后来，最后一位守灯人也消失了。
 
@@ -50,6 +50,15 @@
 ![左右双目模式的暂停页](Docs/Images/recenter.png)
 
 [双目序章截图](Docs/Images/opening.png)　·　[分辨率设置截图](Docs/Images/settings.png)
+
+## 开发中的山谷
+
+当前 main 分支包含无月星空、林间地标与环境声、手柄任务簿、舆图操作、制作灯具的手持造型、守卫消散及倒地过场。上方 Windows 试玩包仍为 1.0.1。要体验这些改动，请从源码运行。
+
+- 暂停菜单的「任务簿」可预览十二项委托。手柄用左摇杆或十字键浏览，A 确认、B 返回。十字键左追踪主线，右恢复委托或切换。
+- 十字键下展开舆图，左摇杆平移，右摇杆上下缩放，LB 和 RB 切换材料。空白图册按 A 购买首页，之后 A 放置灯标，X 购入下一页。
+- 序章配乐为原创曲《月下归山》。山谷内轮播 Christina Kuong 的四首配乐，曲间留出风声与虫鸣。素材的非商业分发范围见[许可与鸣谢](THIRD_PARTY_NOTICES.md)。
+- [游戏官网源码](Website/)位于本仓库，修改网页后自动发布。网页可以观看序章、试听原声、查看游戏画面并前往最新正式版。
 
 ## 从源码运行
 

@@ -44,6 +44,7 @@ namespace LastLight
         private Transform viewMotion;
         private Transform viewShake;
         private LastLightForestAudio forestAudio;
+        private LastLightValleyMusic valleyMusic;
         private readonly RaycastHit[] aimHits = new RaycastHit[16];
         private float stepPhase;
         private float stepAmplitude;
@@ -116,6 +117,8 @@ namespace LastLight
             InstallExploration();
             InstallHavens();
             InstallWindowPost();
+            InstallValleyLandmarks();
+            valleyMusic = new LastLightValleyMusic(transform);
             if (Terrain.activeTerrain) forestAudio = new LastLightForestAudio(transform, Terrain.activeTerrain);
             PrepareProgress();
             heldItem = new LastLightHeldItem(viewShake);
@@ -130,6 +133,8 @@ namespace LastLight
         private void LateUpdate()
         {
             Supply main = Inventory.MainHand, offhand = Inventory.Offhand;
+            if (main == Supply.Lantern && offhand != Supply.Lantern) heldItem?.ContinuePool(offhandItem);
+            if (offhand == Supply.Lantern && main != Supply.Lantern) offhandItem?.ContinuePool(heldItem);
             heldItem?.Equip(main);
             offhandItem?.Equip(offhand);
             heldItem?.Sway(stepPhase, stepAmplitude, stereo, AttackPulse);
@@ -139,14 +144,25 @@ namespace LastLight
             float charge = LanternCharge;
             var castingHand = main == Supply.Lantern ? heldItem : offhandItem;
             castingHand?.CastMotion(charge, Time.time - shotAt, shotCharged);
+            if (returningToLight && !landedInLight)
+            {
+                float drop=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.12f,.73f,Time.unscaledTime-passageStart));
+                heldItem?.LowerOnFall(drop);
+                offhandItem?.LowerOnFall(drop);
+                brightness*=1f-drop;
+            }
             heldItem?.UpdateLight(brightness, dt, castingHand == heldItem ? charge : 0f);
             offhandItem?.UpdateLight(brightness, dt, castingHand == offhandItem ? charge : 0f);
             UpdateChargeAudio(charge);
             ApplyShake(dt);
+            TickWick(Time.time);
             TickWindowPost();
             TickGrove();
             UpdateBoltVisual();
-            forestAudio?.Tick(head.position, !paused, CombatRecent, dt);
+            bool exploring = !paused && !InPassage;
+            forestAudio?.Tick(head.position, exploring, CombatRecent, dt);
+            valleyMusic?.Tick(exploring, CombatRecent, ui.Options.Music, dt);
+            TickValleyLandmarks();
             TickExploration();
             RefreshVisibility();
             AutosaveProgress();
@@ -185,7 +201,7 @@ namespace LastLight
             bool crossing = InPassage;
             if (crossing)
             {
-                // Do not freeze head orientation or animate the camera during a fade.
+                // Keep tracking live while the common view rig settles.
                 if (useHeadTracking && poseValid)
                     head.localRotation = Quaternion.Slerp(head.localRotation,relativePose,1-Mathf.Exp(-25*Time.unscaledDeltaTime));
                 AdvancePassage(Time.unscaledTime);
@@ -450,13 +466,13 @@ namespace LastLight
         }
 
         public void Notify(string value) { message = value; messageUntil = Time.unscaledTime + 5; }
-        internal void SetPaused(bool value)
+        internal void SetPaused(bool value, bool blurMenu = true)
         {
             paused = value;
             if (paused) ClearObservation();
             if (value) CancelLanternCharge();
-            if (view && view.TryGetComponent<LastLightMenuBlur>(out var blur)) blur.enabled = value;
-            if (rightEye && rightEye.TryGetComponent<LastLightMenuBlur>(out var rightBlur)) rightBlur.enabled = value;
+            if (view && view.TryGetComponent<LastLightMenuBlur>(out var blur)) blur.enabled = value && blurMenu;
+            if (rightEye && rightEye.TryGetComponent<LastLightMenuBlur>(out var rightBlur)) rightBlur.enabled = value && blurMenu;
             UpdateMotionBlur();
             Time.timeScale = value ? 0 : 1;
             Cursor.lockState = value ? CursorLockMode.None : CursorLockMode.Locked;
@@ -471,6 +487,7 @@ namespace LastLight
 
         private void OnDisable()
         {
+            valleyMusic?.Stop();
             ReleaseInputs();
             Time.timeScale = 1;
             Cursor.lockState = CursorLockMode.None;
@@ -478,6 +495,7 @@ namespace LastLight
         }
         private void OnDestroy()
         {
+            DisposeValleyLandmarks();
             DisposeWindowPost();
             DisposeLanternCombat();
             heldItem?.Dispose();
@@ -492,7 +510,7 @@ namespace LastLight
             if (wardMaterial) Destroy(wardMaterial);
             RestoreVisibility();
             if (forestEcology) Destroy(forestEcology.gameObject);
-            var forestLifeMaterials = new[] { woodlandFlowers, woodlandDandelion, woodlandStump, woodlandSpirit, woodlandButterfly, jellyBell, jellyTentacles, wickCold, wickWarm, benchMat, tableMat, barrelMat, bucketMat };
+            var forestLifeMaterials = new[] { fireflyMaterial, woodlandFlowers, woodlandStump, woodlandSpirit, woodlandButterfly, jellyBell, jellyTentacles, wickCold, wickWarm, benchMat, tableMat, barrelMat, bucketMat };
             foreach (var material in forestLifeMaterials)
                 if (material) Destroy(material);
             if (motionBlurVolume) PostProcessing.RuntimeUtilities.DestroyVolume(motionBlurVolume, true, true);

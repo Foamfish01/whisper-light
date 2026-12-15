@@ -196,13 +196,38 @@ namespace LastLight
             forestSummit.Ignite(restored);
         }
 
-        private static void BeginTowerLamp(Light lamp, float strength)
+        private void BeginTowerLamp(Light lamp, float strength, bool restored = false)
         {
             if (!lamp || lamp.enabled) return;
             lamp.enabled = true;
-            lamp.intensity = strength;
             LastLightFireSound.Attach(lamp);
-            CreateWardEmbers(lamp.transform);
+            CreateWardEmbers(lamp.transform,lamp.color);
+            if (restored) { lamp.intensity=strength; return; }
+            RequestProgressSave();
+            StartCoroutine(RaiseColdFlame(lamp,strength));
+        }
+
+        private static System.Collections.IEnumerator RaiseColdFlame(Light lamp,float strength)
+        {
+            const float duration=1.12f;
+            float start=Time.time;
+            float range=lamp.range;
+            Color cold=lamp.color;
+            LastLightSfx.PlayAfter("prism_link",.28f,.38f,lamp.transform.position);
+            while(lamp && Time.time-start<duration)
+            {
+                float t=(Time.time-start)/duration;
+                float swell=Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.78f,t));
+                float core=Mathf.Sin(Mathf.PI*Mathf.InverseLerp(.12f,1,t));
+                lamp.intensity=strength*swell*(1f+.24f*core);
+                lamp.range=range*Mathf.Lerp(.16f,1f,Mathf.SmoothStep(0f,1f,t));
+                lamp.color=Color.Lerp(cold,Color.white,core*.76f);
+                yield return null;
+            }
+            if (!lamp) yield break;
+            lamp.intensity=strength;
+            lamp.range=range;
+            lamp.color=cold;
         }
 
         private void TryGuideLight(RaycastHit hit)

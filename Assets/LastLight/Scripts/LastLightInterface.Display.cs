@@ -92,7 +92,7 @@ namespace LastLight
 
         private void BuildDisplayChoice(Display d,RectTransform panel)
         {
-            var row=d.OptionRows[ResolutionRow]=Plate(panel,"Resolution",Top,0,-72-ResolutionRow*41,476,37,Color.clear);
+            var row=d.OptionRows[ResolutionRow]=Plate(panel,"Resolution",Top,0,-72-ResolutionRow*37,476,34,Color.clear);
             Frame(row.transform,actionPanel,Tile,1.16f).name="Setting surface";
             Frame(row.transform,actionFrame,WindowBorder,1.16f);
             Label(row.transform,"分辨率",Center,-158,0,128,30,16,Paper,TextAnchor.MiddleLeft);

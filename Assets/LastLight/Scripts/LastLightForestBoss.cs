@@ -342,16 +342,17 @@ namespace LastLight
             attacker.RequestProgressSave();
         }
 
-        internal void SetDefeated()
+        internal void SetDefeated(bool restored = false)
         {
+            if (Defeated) return;
             Defeated = true;
             landingWarning.Hide();
             transform.position = LastLightPlayer.ForestGround(terrain, transform.position);
             hitbox.enabled = false;
             tell.enabled = false;
             stone.SetColor("_EmissionColor", Color.black);
-            body.localRotation = Quaternion.Euler(28f, 0f, -15f);
-            body.localPosition = Vector3.down * .4f;
+            reaction?.ResetPose();
+            LastLightDeparture.Fade(body,restored,new Color(1f,.58f,.17f));
         }
 
         private void OnDestroy()

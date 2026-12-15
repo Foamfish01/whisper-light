@@ -292,7 +292,7 @@ namespace LastLight
             foreach (var light in builtLights)
                 Paint(light.state.position,LampRecipes[(int)light.state.item - (int)Supply.CampfireKit].radius);
             foreach (var h in havens) if(h.Lit) Paint(h.at,22f);
-            foreach(var w in wicks) if(w.node && w.node.completed) Paint(w.node.transform.position,13f);
+            foreach(var w in wicks) if(w!=transferring && w.node && w.node.completed) Paint(w.node.transform.position,13f);
             if (windowSolved && windowDesk && windowClock)
             {
                 Paint(windowDesk.transform.position,11f);

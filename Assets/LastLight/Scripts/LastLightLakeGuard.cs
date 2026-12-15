@@ -175,14 +175,16 @@ namespace LastLight
             attacker.RequestProgressSave();
         }
 
-        internal void SetDefeated()
+        internal void SetDefeated(bool restored = false)
         {
+            if (Defeated) return;
             Defeated = true;
             hitbox.enabled = false;
             ring.Hide();
             glow.enabled = false;
             toll.Stop();
-            visual.localRotation = Quaternion.Euler(23f, 0f, -19f);
+            reaction?.ResetPose();
+            LastLightDeparture.Fade(visual,restored,new Color(.26f,.86f,1f));
         }
 
         private AudioClip Bell() => bell ? bell : bell = LastLightSfx.Clip("tower_bell");

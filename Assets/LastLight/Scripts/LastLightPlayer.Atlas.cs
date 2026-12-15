@@ -100,6 +100,10 @@ namespace LastLight
                 if(Surveyed(new Vector2(p.x,p.z)))list.Add(new AtlasSite(p,kind,name,detail,lit));
             }
             Add(ClearAreaCenter,AtlasKind.Tower,"初始瞭望塔","塔屋 · 床与储物箱",true);
+            if(valleyWell)Add(valleyWell.position,AtlasKind.Lamp,"拾萤井","冷光 · 缓慢恢复光能",true);
+            if(valleyGate)Add(valleyGate.position,AtlasKind.Refuge,"藤影门","循石灯前往泊光小屋");
+            foreach (var site in valleySites) if (site != valleyWell && site != valleyGate)
+                Add(site.position,AtlasKind.Lamp,"引路石灯","暖光 · 恢复光能",true);
             if(forestTowerBeacon)Add(forestTowerBeacon.transform.position,AtlasKind.Tower,"林间废塔",
                 forestTowerBeacon.completed?"已点亮 · 引光":forestBoss && !forestBoss.Defeated?"缠灯兽驻守":"等待点灯",forestTowerBeacon.completed);
             if(lakeBeacon)Add(lakeBeacon.transform.position,AtlasKind.Tower,"湖岸废塔",

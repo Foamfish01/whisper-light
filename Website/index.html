@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081b30">
+<meta name="description" content="一盏旧灯，一封无名信。走进《掬月归山》的无月山谷，提灯驱雾，寻访守灯人。观看六幕序章，下载 Windows 单人探索游戏。支持键鼠、手柄和双目 VR。">
+<meta property="og:title" content="掬月归山">
+<meta property="og:description" content="今夜山中无月。若你在水里见到它，烦请捎它回来。">
+<meta property="og:image" content="https://foamfish01.github.io/whisper-light/media/night.webp">
+<meta property="og:type" content="website">
+<title>掬月归山 · 第一人称山谷探索游戏</title>
+<link rel="icon" href="media/lantern.webp" type="image/webp">
+<link rel="preload" as="image" href="media/night.webp" fetchpriority="high">
+<link rel="preload" as="font" href="media/brush.ttf" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="valley.js" defer></script>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="spark" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0C10.7 9.4 9.4 10.7 0 12c9.4 1.3 10.7 2.6 12 12 1.3-9.4 2.6-10.7 12-12C14.6 10.7 13.3 9.4 12 0Z"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v5h18v-5"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5Z" stroke="none" fill="currentColor"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+<symbol id="arrow" viewBox="0 0 32 24"><path d="M2 12h27M19 4l10 8-10 8"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="M4 4l16 16m0-16L4 20"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+<symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+</svg>
+<header>
+  <a class="brand" href="#home" aria-label="掬月归山首页"><img src="media/lantern.webp" alt="" width="46" height="46">掬月归山</a>
+  <nav aria-label="页内导航"><a href="#home" aria-current="location">首页</a><a href="#lantern">玩法</a><a href="#gallery">山谷留影</a><a href="#get">下载</a></nav>
+  <div class="tools">
+    <button class="sound" type="button" aria-pressed="false" aria-label="播放原声《月下归山》" title="播放原声《月下归山》"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="audio-label">原声</span></button>
+    <a class="source" href="https://github.com/Foamfish01/whisper-light" target="_blank" rel="noopener">GitHub <svg><use href="#out"/></svg></a>
+    <button class="mobile" aria-label="导航" aria-expanded="false"><i></i><i></i></button>
+  </div>
+</header>
+<main>
+<section class="hero" id="home" aria-label="掬月归山">
+  <div class="scene"><img class="vista" alt="星河之下，木塔亮着一盏暖灯，浮光水母沿湖边栈道游过" src="media/night.webp" fetchpriority="high"><div class="glow"></div></div>
+  <canvas id="flies" aria-hidden="true"></canvas>
+  <div class="opening">
+    <div class="genre"><svg><use href="#spark"/></svg>第一人称 VR 探索游戏</div>
+    <div class="inscription"><h1>掬月归山</h1><span class="seal" aria-hidden="true">守灯</span></div>
+    <p>今夜山中无月。<br>若你在水里见到它，烦请捎它回来。</p>
+    <div class="choices">
+      <a href="#get" class="gold"><svg><use href="#download"/></svg>下载游戏</a>
+      <button id="watch"><span><svg><use href="#play"/></svg></span>观看序章</button>
+    </div>
+  </div>
+  <a class="below" href="#lantern" aria-label="向下探索"><svg><use href="#spark"/></svg><span></span></a>
+</section>
+<section id="lantern" class="explore">
+  <div class="copy">
+    <div class="flourish"><svg><use href="#spark"/></svg></div>
+    <h2>提灯入雾</h2>
+    <p>你在塔屋醒来。桌上只有一盏旧灯，和一封没有落款的信。</p>
+    <p>山路藏在雾里。提灯走近，脚下便露出一段路。用木石和辉光做一盏挂灯，离开后，这里依然亮着。</p>
+    <div class="keys" role="group" aria-label="选择操作方式">
+      <button aria-pressed="true" data-mode="vr">体感 VR</button>
+      <button aria-pressed="false" data-mode="pad">手柄</button>
+      <button aria-pressed="false" data-mode="desk">键鼠</button>
+    </div>
+    <p id="mode" aria-live="polite">戴上双目眼镜，转头瞄准。接入配套头姿板与手势相机后，握拳蓄光，张手放出灯矢。</p>
+  </div>
+  <figure class="compare">
+    <div class="slider">
+      <img src="media/fog.webp" alt="未提灯时，浓雾遮住前路" width="1248" height="702" loading="lazy">
+      <img class="clear" src="media/light.webp" alt="同一片山林，提灯后露出草木和守卫" width="1248" height="702" loading="lazy">
+      <div class="seam"><span>‹<svg><use href="#spark"/></svg>›</span></div>
+      <input type="range" min="0" max="100" value="63" aria-label="拖动比较提灯前后的视野">
+    </div>
+    <figcaption><span>掌灯</span>左右拖动，拨开山雾<span>未掌灯</span></figcaption>
+  </figure>
+</section>
+<section id="gallery">
+  <div class="gallery-heading">
+    <div><div class="flourish"><svg><use href="#spark"/></svg></div><h2>山谷留影</h2></div>
+    <div class="arrows"><span class="index" aria-live="polite"></span><button data-step="-1" aria-label="上一张"><svg><use href="#arrow"/></svg></button><button data-step="1" aria-label="下一张"><svg><use href="#arrow"/></svg></button></div>
+  </div>
+  <div class="album">
+    <button id="photo" aria-label="放大游戏实拍"><img alt="渡光灯转暖的瞬间" loading="lazy" src="media/wick.webp"><svg><use href="#expand"/></svg></button>
+    <div class="caption"><span>开发版实拍</span><h3>渡光灯</h3><p></p><div class="thumbs" role="group" aria-label="选取画面"></div></div>
+  </div>
+</section>
+<section id="get">
+  <div class="mountain"></div>
+  <div class="landing">
+    <svg class="star"><use href="#spark"/></svg>
+    <h2>山中，等你掌灯。</h2>
+    <p>单人冒险，键鼠或手柄即可出发。<br>双目眼镜与体感设备可选。</p>
+    <a class="gold release" href="https://github.com/Foamfish01/whisper-light/releases/download/v1.0.1/JuYueGuiShan-1.0.1-Windows-x64.zip"><svg><use href="#download"/></svg>下载 Windows 版</a>
+    <p class="version"><a id="version" href="https://github.com/Foamfish01/whisper-light/releases/latest" target="_blank" rel="noopener">v1.0.1</a>　·　Windows x64　·　<span id="size">599 MiB</span></p>
+    <p class="note">解压后，普通屏幕打开 <b>Play-Desktop.cmd</b>，双目眼镜打开 <b>掬月归山.exe</b>。<br>上方实拍含仍在开发中的内容，试玩版以发布说明为准。</p>
+  </div>
+</section>
+</main>
+<footer><a class="brand" href="#home"><img alt="" src="media/lantern.webp" width="36" height="36">掬月归山</a><a href="https://github.com/Foamfish01/whisper-light/blob/main/Docs/游戏说明书.md">玩家手册</a><a href="https://github.com/Foamfish01/whisper-light/tree/main/Hardware">体感设备</a><a href="https://github.com/Foamfish01/whisper-light">项目源码</a><a href="https://github.com/Foamfish01/whisper-light/blob/main/THIRD_PARTY_NOTICES.md">素材鸣谢</a></footer>
+<dialog id="cinema" aria-label="无名信序章">
+  <button class="close" aria-label="关闭序章"><svg><use href="#cross"/></svg></button>
+  <div id="frames"></div><p id="subtitles" aria-live="polite"></p>
+  <div class="screen-controls">
+    <button id="toggle" aria-label="暂停"><svg><use href="#pause"/></svg></button>
+    <button id="prev" aria-label="上一幕"><svg><use href="#arrow"/></svg></button>
+    <div id="timeline"></div>
+    <button id="next" aria-label="下一幕"><svg><use href="#arrow"/></svg></button>
+    <button class="sound" aria-label="播放原声《月下归山》" aria-pressed="false"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span></button>
+  </div>
+</dialog>
+<dialog id="zoom" aria-label="山谷实拍大图">
+  <button class="close" aria-label="关闭大图"><svg><use href="#cross"/></svg></button>
+  <img alt="游戏实拍">
+  <div class="screen-controls"><button data-step="-1" aria-label="上一张"><svg><use href="#arrow"/></svg></button><span id="legend"></span><button data-step="1" aria-label="下一张"><svg><use href="#arrow"/></svg></button></div>
+</dialog>
+<audio preload="none" id="score" src="media/home.mp3" loop></audio>
+<div role="status" id="notice"></div>
+</body>
+</html>
