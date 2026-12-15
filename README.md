@@ -1,32 +1,54 @@
 # 光栖 · Whisper Light
 
-《光栖》是一款第一人称探索游戏。守灯人从雾谷营地出发，收集木石、搭桥并修复灯塔。这个仓库包含自研 Unity 游戏代码、公开试玩地图和可选的体感输入源码。
+**[下载 Windows 64 位免安装版（1.0.0）](https://github.com/Foamfish01/whisper-light/releases/download/v1.0.0/Whisper-Light-1.0.0-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/Foamfish01/whisper-light/releases/tag/v1.0.0)　·　[玩家手册](Docs/游戏说明书.md)　·　[可选体感设备](Hardware/README.md)
 
-## 试玩
+在瞭望塔醒来时，窗外的雾把山谷分成了几座孤岛。带上提灯下楼，循着路边的冷光找回物资，或先听听厨房电台里的来信。雾散之后，点亮的灯会留在原地，照亮下一次回家的路。
 
-1. 安装 Unity **2022.3.62f3c1**。需要打包时，在 Unity Hub 为该版本安装 Windows Build Support。
-2. 在 Unity Hub 添加此仓库的根目录，等待首次导入完成。
-3. 打开 `Assets/LastLight/Scenes/WhisperLightDemo.unity`，点击 **Play**。要重新生成地图，在编辑器中选择 **Last Light → Generate Open Source Demo**。
-4. 在营地附近用 **F** 采集木料，与溪边的路牌交互修桥。也可以沿西侧绕行，去北岸采石并查看灯塔控制台。
+![瞭望塔里的第一天](Docs/Images/tower.png)
 
-| 操作 | 键鼠 |
-| --- | --- |
-| 移动与观察 | WASD、鼠标 |
-| 交互 / 拾取 | F |
-| 跳跃 / 蹲下 / 冲刺 | Space / Shift / R |
-| 背包 / 地图 / 暂停 | E / Tab / Esc |
-| 攻击 / 照光 / 光盾 | 鼠标左键 / G / Q |
+## 开始游戏
 
-键鼠可以独立运行。可选的北通精英 20 手柄、ESP32-C5 + BMI270 头姿和外接摄像头配置见 [硬件说明](Hardware/README.md)。
+下载 **Windows x64 ZIP**，完整解压到可写目录，保留 EXE 旁的所有文件和子目录。普通游玩无需安装 Unity、Python，也无需手柄、摄像头或眼镜。
 
-## 工程内容
+| 设备 | 双击启动 | 画面 |
+| --- | --- | --- |
+| 普通显示器 | **Play-Desktop.cmd** | 单画面，不自动启动体感 |
+| 左右分屏眼镜 | **Whisper Light.exe** | 主菜单起显示双目，有配套程序时自动检测头姿 |
 
-- `Assets/LastLight/Scripts/` 包含玩法、场景交互、UI 和输入逻辑。
-- `Assets/LastLight/Editor/LastLightBuilder.cs` 负责从 Kenney 素材与 Unity 基础几何体生成公开试玩地图。
-- `Hardware/` 包含头姿与手势的桥接程序、固件源码及协议说明。
+两种入口都能用 **F3** 切换画面。没有体感设备时用鼠标或右摇杆观察。按 **Alt + Enter** 切换窗口和全屏。首次游玩选「新存档」，再选一个空位。后续从「读取存档」继续。
 
-公开试玩地图涵盖营地、采集、过溪和修塔。赛事版正式地图基于 Lookout Tower，并使用了额外的环境素材、音频和美术资源。正式地图与需另行取得许可的资源包未收录，公开版的地图、画面和内容量与赛事版有差异。
+## 从塔屋出发
 
-## 许可证
+1. **听电台**　厨房里可以接取委托。想先走主线，按 K 让罗盘指向林路物资箱。
+2. **点亮小路**　主手提灯时按住右扳机，听到蓄满提示后松开。蓄光会在落点留下余辉。把灯换到副手，主手就能采集木材和石料。
+3. **走远一点**　在工坊制作灯具，寻访驿站和归火。买下舆图图页，标记藏箱与废塔，回访时就能找到自己点亮的地方。
 
-自研代码使用 [MIT](LICENSE)。第三方素材、字体与 Bosch 驱动沿用各自的许可证，详见 [第三方许可与鸣谢](THIRD_PARTY_NOTICES.md)。
+| 操作 | 键鼠 | XInput 手柄 |
+| --- | --- | --- |
+| 移动、观察 | WASD、鼠标 | 左、右摇杆 |
+| 互动、采集 | F、鼠标右键 | A、RT（主手持工具） |
+| 灯矢 | 按住 G，松开发射 | 主手提灯用 RT，主副手均可用 X |
+| 近战、光盾 | 左键、Q | LT、B |
+| 切换物品 | 滚轮、1–8 | LB、RB |
+| 背包、地图 | E、Tab | Y、十字键下 |
+| 暂停、视角回中 | Esc、Home | Menu、View |
+
+罗盘默认开启，在「设置 → 任务罗盘」下关闭。视角偏斜时面朝正前方，按 Home、View，或点击暂停页的「视角回中」。
+
+![左右双目模式的暂停页](Docs/Images/recenter.png)
+
+## 从源码运行
+
+工程使用 **Unity 2022.3.62f3c1**。克隆或完整解压源码，在 Unity Hub 添加仓库根目录。首次打开会导入场景、地形、声音与贴图，并解析 Unity 包，可能需要联网和几分钟时间。
+
+1. 打开 [LastLight.unity](Assets/LastLight/Scenes/LastLight.unity)，点击 Play。正式场景已保存，无需运行旧版原型地图生成器。
+2. [游戏逻辑](Assets/LastLight/Scripts/) 与 [资源](Assets/LastLight/Resources/) 位于 Assets/LastLight。地图及环境位于 Assets/LookoutTower 和 Assets/ANGRY MESH。
+3. 安装 Windows Build Support 后，执行 **Whisper Light → Build Windows x64**。成品位于 Builds/Whisper-Light-Windows-x64/。启动脚本、说明和许可文件由构建步骤自动复制。
+
+GitHub 自动生成的 Source code 压缩包用于开发。只想游玩时，请选择上方的 Windows 免安装包。
+
+## 存档与许可
+
+Windows 存档保存在 %USERPROFILE%\AppData\LocalLow\DefaultCompany\Whisper Light。升级时把新版本解压到独立目录，避免同时运行两个实例写入同一档位。
+
+自研源码沿用 [MIT](LICENSE)。第三方文件保留[随附许可](THIRD_PARTY_NOTICES.md)，不随自研代码改用 MIT。

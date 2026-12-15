@@ -11,6 +11,8 @@ namespace LastLight
         private float next, warning, ripple, health, flash;
         private bool spent;
         internal bool Defeated { get; private set; }
+        internal float CurrentHealth => Mathf.Max(health,0f);
+        internal float FullHealth => 52f;
         internal float DefeatedAt { get; private set; }
 
         internal bool Initialize(LastLightPlayer owner, Terrain ground)

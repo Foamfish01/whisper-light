@@ -7,6 +7,7 @@ namespace LastLight
         private static Material material;
         private readonly Terrain terrain;
         private readonly LineRenderer line;
+        internal float Lift = .13f;
         private const int Segments = 56;
 
         internal LastLightGroundRing(Transform parent, Terrain terrain, string name)
@@ -34,7 +35,7 @@ namespace LastLight
             {
                 float angle = i * (Mathf.PI * 2f / Segments);
                 var point = center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
-                line.SetPosition(i, LastLightPlayer.ForestGround(terrain, point) + Vector3.up * .13f);
+                line.SetPosition(i, LastLightPlayer.ForestGround(terrain, point) + Vector3.up * Lift);
             }
         }
 

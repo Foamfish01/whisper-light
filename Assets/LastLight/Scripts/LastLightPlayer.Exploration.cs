@@ -19,16 +19,18 @@ namespace LastLight
             internal LastLightWisp wisp;
             internal LastLightShellback shell;
             internal LastLightTideKeeper tide;
-            internal bool Defeated => radius <= 0f || wisp && wisp.Defeated || shell && shell.Defeated || tide && tide.Defeated;
-            internal float DefeatedAt => wisp ? wisp.DefeatedAt : shell ? shell.DefeatedAt : tide ? tide.DefeatedAt : -100f;
+            internal DuskKind species;
+            internal LastLightDuskGuardian spirit;
+            internal bool Defeated => radius <= 0f || wisp && wisp.Defeated || shell && shell.Defeated || tide && tide.Defeated || spirit && spirit.Defeated;
+            internal float DefeatedAt => wisp ? wisp.DefeatedAt : shell ? shell.DefeatedAt : tide ? tide.DefeatedAt : spirit ? spirit.DefeatedAt : -100f;
 
             internal PatrolSite(string id, string name, float x, float z, float radius,
-                int theme, int wood, int stone, int glow, bool armored = false, bool fire = false)
+                int theme, int wood, int stone, int glow, bool armored = false, bool fire = false, DuskKind species = DuskKind.None)
             {
                 this.id = id; this.name = name;
                 roaming=id.StartsWith("roam-",System.StringComparison.Ordinal); preferred = new Vector3(x, 0f, z);
                 this.radius = radius; this.theme = theme; this.wood = wood; this.stone = stone;
-                this.glow = glow; this.armored = armored; this.fire = fire;
+                this.glow = glow; this.armored = armored; this.fire = fire; this.species=species;
             }
         }
 
@@ -62,6 +64,19 @@ namespace LastLight
             new PatrolSite("roam-knoll","南坡石脊",1324,1658,6.3f,1,0,2,1,true),
             new PatrolSite("roam-post","旧邮路",1320,1693,6.4f,0,2,0,1),
             new PatrolSite("roam-star","星屑坡",1345,1714,6.5f,0,0,1,1),
+            // Append only. The first 27 entries include the original relay, mail and roaming routes.
+            new PatrolSite("amber-slip","塔西滑坡",1296,1696,9,2,3,2,1,false,true,DuskKind.Rune),
+            new PatrolSite("amber-crag","松脂岩阶",1460,1585,13,2,3,3,2,false,true,DuskKind.Rune),
+            new PatrolSite("thaw-sand","薄冰汀",1260,1770,12,0,2,2,2,false,true,DuskKind.Frost),
+            new PatrolSite("thaw-inlet","白露河口",1210,1810,14,0,2,3,2,false,true,DuskKind.Frost),
+            new PatrolSite("sun-scar","栖日坡",1405,1485,19,1,4,3,4,false,true,DuskKind.Dawn),
+            new PatrolSite("wind-shelf","悬风岭",1190,2040,20,2,3,5,4,false,true,DuskKind.Wind),
+            new PatrolSite("rune-east","东岭旧矿径",1500,1650,12,2,2,4,2,false,false,DuskKind.Rune),
+            new PatrolSite("frost-reed","苇湾浅冰",1195,1725,12,0,3,1,2,false,false,DuskKind.Frost),
+            new PatrolSite("rune-salt","南滩石脊",1255,1380,13,2,2,4,2,false,false,DuskKind.Rune),
+            new PatrolSite("frost-copse","沉蓝林",1080,1655,13,1,3,1,3,false,false,DuskKind.Frost),
+            new PatrolSite("frost-rise","雾凇台",1500,1505,12,1,3,2,2,false,false,DuskKind.Frost),
+            new PatrolSite("rune-stairs","北岭碎阶",1185,1925,12,2,3,3,2,false,false,DuskKind.Rune),
         };
 
         private const int PatrolMaskSize = 1024;
@@ -125,7 +140,13 @@ namespace LastLight
                     var guard = new GameObject(site.name + (site.armored ? "伏壳兽" : "雾灵"));
                     guard.transform.SetParent(root, false);
                     guard.transform.position = guardPoint;
-                    if (site.theme == 3)
+                    if (site.species!=DuskKind.None)
+                    {
+                        site.spirit=guard.AddComponent<LastLightDuskGuardian>();
+                        site.spirit.Initialize(this,patrolTerrain,site.species);
+                        guard.name=site.name+" · "+site.spirit.Title;
+                    }
+                    else if (site.theme == 3)
                     {
                         guard.name = site.name + "潮汐水母";
                         site.tide = guard.AddComponent<LastLightTideKeeper>();
@@ -254,6 +275,7 @@ namespace LastLight
             if (!patrolRoot || Time.unscaledTime < nextPatrolCheck) return;
             nextPatrolCheck = Time.unscaledTime + .30f;
             RefreshFieldProps();
+            TickDusk();
             bool update = false;
             foreach (var site in patrols)
             {
@@ -280,13 +302,20 @@ namespace LastLight
                 if (!site.chest || site.radius <= 0f) continue;
                 float strength = site.Defeated ? 1f - Mathf.SmoothStep(0f, 1f, (Time.time - site.DefeatedAt) / 2.3f) : 1f;
                 if (strength <= .002f || (site.center - camera).sqrMagnitude > 165f * 165f) continue;
-                Vector3 center = site.center + Vector3.up * 1.35f;
+                PlaceVolume(site.center,site.radius,strength);
+            }
+            foreach(var unit in driftPool)
+                if(unit && unit.gameObject.activeSelf && unit.Mist>.002f)PlaceVolume(unit.Home,GroveRadius,unit.Mist);
+
+            void PlaceVolume(Vector3 location,float radius,float strength)
+            {
+                Vector3 center=location+Vector3.up*1.35f;
                 for (int i = 0; i < volumes.Length; i++)
                 {
                     var other = new Vector3(volumes[i].x, volumes[i].y, volumes[i].z);
                     if (volumes[i].w > 0 && (other - camera).sqrMagnitude <= (center - camera).sqrMagnitude) continue;
                     for (int j = volumes.Length - 1; j > i; j--) { volumes[j] = volumes[j - 1]; strengths[j] = strengths[j - 1]; }
-                    volumes[i] = new Vector4(center.x, center.y, center.z, site.radius);
+                    volumes[i] = new Vector4(center.x, center.y, center.z, radius);
                     strengths[i] = strength;
                     break;
                 }
@@ -309,8 +338,13 @@ namespace LastLight
             foreach (var site in patrols)
             {
                 if (!site.cleared || site.radius <= 0) continue;
-                float radius = site.radius * 1.24f;
-                Vector3 p = site.center - origin;
+                Paint(site.center,site.radius*1.24f);
+            }
+            foreach(var spot in groveClear)Paint(spot,GroveRadius*1.33f);
+
+            void Paint(Vector3 center,float radius)
+            {
+                Vector3 p = center - origin;
                 int minX = Mathf.Max(0, Mathf.FloorToInt((p.x - radius) / perX));
                 int maxX = Mathf.Min(PatrolMaskSize - 1, Mathf.CeilToInt((p.x + radius) / perX));
                 int minZ = Mathf.Max(0, Mathf.FloorToInt((p.z - radius) / perZ));
@@ -336,6 +370,7 @@ namespace LastLight
                 if (site.wisp) site.wisp.ResetFight();
                 if (site.shell) site.shell.ResetFight();
                 if (site.tide) site.tide.ResetFight();
+                if (site.spirit) site.spirit.ResetFight();
             }
         }
     }

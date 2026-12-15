@@ -1,0 +1,11 @@
+Model Information:
+* title:	Cloud Jumper
+* source:	https://sketchfab.com/3d-models/cloud-jumper-57d9e166f58144ecbef8771075f75097
+* author:	witsanusuperball (https://sketchfab.com/witsanusuperball)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Cloud Jumper" (https://sketchfab.com/3d-models/cloud-jumper-57d9e166f58144ecbef8771075f75097) by witsanusuperball (https://sketchfab.com/witsanusuperball) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

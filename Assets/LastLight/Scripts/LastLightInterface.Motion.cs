@@ -34,6 +34,7 @@ namespace LastLight
                 case Page.Senses: return d.SenseButtons[focus];
                 case Page.Pause: return d.PauseButtons[focus];
                 case Page.Options:
+                    if (focus == LastLightOptions.CompassIndex) return d.CompassToggle;
                     if (focus == LastLightOptions.MotionBlurIndex) return d.MotionToggle;
                     return focus == LastLightOptions.Count ? d.OptionRows[focus] : null;
                 case Page.Credits: return d.CreditsBack;

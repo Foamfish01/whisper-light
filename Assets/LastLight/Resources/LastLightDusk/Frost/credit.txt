@@ -1,0 +1,11 @@
+Model Information:
+* title:	Ice Elemental
+* source:	https://sketchfab.com/3d-models/ice-elemental-aad46bfde099472481b1536428a122ae
+* author:	InaLaAtzu (https://sketchfab.com/InaLaAtzu)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Ice Elemental" (https://sketchfab.com/3d-models/ice-elemental-aad46bfde099472481b1536428a122ae) by InaLaAtzu (https://sketchfab.com/InaLaAtzu) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

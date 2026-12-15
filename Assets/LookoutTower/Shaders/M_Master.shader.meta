@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: d1bff7295384ffa4dafcb3d9fdccc19f
+ShaderImporter:
+  externalObjects: {}
+  defaultTextures:
+  - Material_Texture2D_0: {fileID: 2800000, guid: abc00000000005546889098118452484, type: 3}
+  - Material_Texture2D_1: {fileID: 2800000, guid: abc00000000013474387870728954763, type: 3}
+  - Material_Texture2D_4: {fileID: 2800000, guid: abc00000000013474387870728954763, type: 3}
+  - Material_TextureD_3: {fileID: 2800000, guid: abc00000000012000771315061351522, type: 3}
+  - Material_Texture2D_2: {fileID: 2800000, guid: abc00000000012000771315061351522, type: 3}
+  nonModifiableTextures: []
+  preprocessorOverride: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

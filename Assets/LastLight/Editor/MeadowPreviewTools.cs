@@ -54,7 +54,7 @@ namespace LastLight.Editor
         {
             var cam = Camera.main ?? UnityEngine.Object.FindObjectsOfType<Camera>().FirstOrDefault();
             if (cam == null) { Debug.LogError("[MeadowPreview] No camera in demo scene."); return; }
-            string output = Path.GetFullPath(Path.Combine(Application.dataPath, "../Captures/meadow-preview"));
+            string output = System.IO.Path.GetFullPath("Library/MeadowPreview");
             Directory.CreateDirectory(output);
             var rt = new RenderTexture(1920, 1080, 24);
             var previousTarget = cam.targetTexture;

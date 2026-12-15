@@ -25,19 +25,22 @@ namespace LastLight
         internal bool GestureOnline => gestureOnline;
         internal bool HandInView => gestureOnline && candidatePose != HandPose.Missing;
         private bool announcedCamera;
-        internal string InputHint
+        private bool quietCamera, cameraAttempted;
+        internal string InputHint => gesturesEnabled && !quietCamera && !announcedCamera ? "正在连接外接相机" : null;
+
+        private void CheckCameraFailure()
         {
-            get
-            {
-                if (useHeadTracking && !poseValid) return poseStatus;
-                if (!gesturesEnabled) return null;
-                if (!gestureOnline && !announcedCamera) return "正在连接外接相机";
-                if (!HoldingLantern) return "主手或副手装备提灯";
-                return null;
-            }
+            if (gestureSource == null || !gestureSource.Failed) return;
+            string reason = gestureSource.Reason ?? "外接相机未就绪";
+            bool quiet = quietCamera;
+            SetGestureEnabled(false, true);
+            if (!quiet) SetProgressNotice(reason);
+            Debug.Log("[LightInput] " + reason);
         }
 
-        private const string GestureFrameVariable = "WHISPER_LIGHT_GESTURE_FRAME";
+        private static readonly string GesturePath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            "LXB USB Camera", "gesture-frame.bin");
 
         private void UpdateGestureSwitch(bool playing)
         {
@@ -46,8 +49,7 @@ namespace LastLight
             gesturePadHeld = up;
             if (playing && (pressed || Input.GetKeyDown(KeyCode.H)))
             {
-                if (pairPending) { pairPending = false; SetProgressNotice("已取消相机启动"); }
-                else if (!gesturesEnabled && useHeadTracking && !poseValid) pairPending = true;
+                if (pairPending) { pairPending = false; cameraAttempted = true; SetProgressNotice("已取消相机启动"); }
                 else SetGestureEnabled(!gesturesEnabled);
             }
         }
@@ -60,8 +62,11 @@ namespace LastLight
             gestureSource?.Suspend(true);
         }
 
-        private void SetGestureEnabled(bool enabled)
+        private void SetGestureEnabled(bool enabled, bool quiet = false)
         {
+            if (enabled && !LiveHardwareAllowed) return;
+            cameraAttempted = true;
+            quietCamera = quiet;
             gesturesEnabled = enabled;
             announcedCamera = false;
             gestureOnline = false;
@@ -72,7 +77,7 @@ namespace LastLight
                 gestureSource = null;
             }
             lastCapture = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            SetProgressNotice(enabled ? "正在连接外接相机" : "手势施法已关闭");
+            if (!quiet) SetProgressNotice(enabled ? "正在连接外接相机" : "手势施法已关闭");
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
             if (enabled && gestureSource != null)
             {
@@ -81,14 +86,7 @@ namespace LastLight
             }
             if (enabled)
             {
-                string frame = Environment.GetEnvironmentVariable(GestureFrameVariable);
-                if (string.IsNullOrWhiteSpace(frame) || !Path.IsPathRooted(frame))
-                {
-                    gesturesEnabled = false;
-                    SetProgressNotice("请先配置手势桥接程序");
-                    return;
-                }
-                gestureSource = new GestureSource(frame, false);
+                gestureSource = new GestureSource(GesturePath, true);
                 gestureSource.Start();
             }
 #endif
@@ -347,7 +345,7 @@ namespace LastLight
 
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused) { pairPending = false; CancelLanternCharge(); }
+            if (!focused) CancelLanternCharge();
         }
 
         private void PollGesture()
@@ -361,13 +359,7 @@ namespace LastLight
                 if (now < lastCapture) lastCapture = 0;
             }
             if (gestureSource == null) return;
-            if (gestureSource.Failed)
-            {
-                string reason = gestureSource.Reason;
-                SetGestureEnabled(false);
-                SetProgressNotice(reason ?? "相机中断，请检查外接 USB 连接");
-                return;
-            }
+            if (gestureSource.Failed) return;
             gestureSource.Latest(out long captured, out uint pose, out uint generation);
             HandleGestureFrame(captured, pose, generation, now);
             if (gestureOnline && !announcedCamera)
@@ -376,7 +368,7 @@ namespace LastLight
 #if UNITY_EDITOR
                 Debug.Log("[LightInput] camera online");
 #endif
-                SetProgressNotice(!HoldingLantern ? "主手或副手装备提灯" :
+                if (!quietCamera) SetProgressNotice(!HoldingLantern ? "主手或副手装备提灯" :
                     poseValid ? "头姿与手势已就绪" : "相机已就绪");
             }
         }

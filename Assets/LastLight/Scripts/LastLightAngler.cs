@@ -34,6 +34,8 @@ namespace LastLight
         private readonly RaycastHit[] sight = new RaycastHit[8];
 
         internal bool Defeated { get; private set; }
+        internal float CurrentHealth => Mathf.Max(health,0f);
+        internal float FullHealth => 70f;
         internal bool RewardClaimed => reward && reward.completed;
         internal Vector4 LureLight
         {

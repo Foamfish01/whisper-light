@@ -13,6 +13,8 @@ namespace LastLight
         private LastLightHitReaction reaction;
         private Vector3 hitVelocity;
         private CapsuleCollider hitbox;
+        private Material shellIris;
+        private float sparkTime;
         private PlayableGraph graph;
         private AnimationMixerPlayable mixer;
         private readonly AnimationClipPlayable[] motion = new AnimationClipPlayable[3];
@@ -26,6 +28,8 @@ namespace LastLight
         private const float LeapTime = .42f, WindupTime = .72f, RecoverTime = 1.40f;
 
         internal bool Defeated { get; private set; }
+        internal float CurrentHealth => Mathf.Max(health,0f);
+        internal float FullHealth => Variant > 0 ? 68f : 48f;
         internal float DefeatedAt { get; private set; }
 
         internal bool Initialize(LastLightPlayer owner, Terrain ground, GameObject prefab, AnimationClip idle,
@@ -41,6 +45,16 @@ namespace LastLight
             GameObject model = Instantiate(prefab, body);
             var skin = model.GetComponentInChildren<SkinnedMeshRenderer>();
             if (!skin) return false;
+            var silk=Resources.Load<Shader>("LastLightMoonlit");
+            if (silk && skin.sharedMaterial)
+            {
+                shellIris=new Material(silk){mainTexture=skin.sharedMaterial.mainTexture};
+                shellIris.SetColor("_Edge",variant>0 ? new Color(.98f,.41f,.17f) : new Color(.18f,.8f,.64f));
+                shellIris.SetColor("_Color",new Color(1.24f,1.22f,1.16f));
+                shellIris.SetFloat("_Smooth",.39f);
+                shellIris.SetFloat("_Aura",.27f);
+                skin.sharedMaterial=shellIris;
+            }
             Bounds bounds = skin.bounds;
             float span = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
             model.transform.localScale *= (variant > 0 ? 1.90f : 1.58f) / Mathf.Max(.01f, span);
@@ -103,6 +117,9 @@ namespace LastLight
                 if (state != Pace.Idle || (transform.position - home).sqrMagnitude > .08f) ResetFight();
                 return;
             }
+            if(shellIris) shellIris.SetVector("_State",new Vector4(
+                state==Pace.Windup ? Mathf.Clamp01((now-stateAt)/WindupTime) : 0,
+                state==Pace.Exposed || guideUntil>now ? 1:0, Mathf.Clamp01((sparkTime-now)*5f),0));
             Vector3 toward = Vector3.ProjectOnPlane(target - transform.position, Vector3.up);
             float distance = toward.magnitude;
             if (state != Pace.Idle && (Mathf.Abs(target.y - transform.position.y) > 3f ||
@@ -220,6 +237,7 @@ namespace LastLight
         private void ReceiveHit(LastLightStrike strike)
         {
             if (Defeated) return;
+            sparkTime=Time.time+.16f;
             if (strike.chargedLight) {
                 guideUntil = Mathf.Max(guideUntil, Time.time + 1.8f);
                 player.BreakBellDrain(this);
@@ -251,6 +269,7 @@ namespace LastLight
 
         private void OnDestroy()
         {
+            if (shellIris) Destroy(shellIris);
             if (graph.IsValid()) graph.Destroy();
         }
     }

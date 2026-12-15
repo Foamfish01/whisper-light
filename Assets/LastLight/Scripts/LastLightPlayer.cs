@@ -1,6 +1,4 @@
-using System.Collections;
 using UnityEngine;
-using UnityEngine.Networking;
 using PostProcessing = UnityEngine.Rendering.PostProcessing;
 
 namespace LastLight
@@ -46,7 +44,7 @@ namespace LastLight
         private Transform viewMotion;
         private Transform viewShake;
         private LastLightForestAudio forestAudio;
-        private readonly RaycastHit[] aimHits = new RaycastHit[8];
+        private readonly RaycastHit[] aimHits = new RaycastHit[16];
         private float stepPhase;
         private float stepAmplitude;
         private const float AttackInterval = .34f;
@@ -92,9 +90,10 @@ namespace LastLight
             initialPosition = transform.position;
             message = introduction;
             messageUntil = Time.unscaledTime + 9;
+            stereo = sessionStereo;
+            useHeadTracking = false;
             ui = gameObject.AddComponent<LastLightInterface>();
             ui.Initialize(this);
-            StartCoroutine(ReadPose());
         }
 
         private void Start()
@@ -124,6 +123,7 @@ namespace LastLight
             AddFog(view);
             InstallMotionBlur();
             SetStereo(stereo);
+            StartTracking();
             if (TowerStorageAvailable()) ui.OpenStartMenu();
         }
 
@@ -144,6 +144,7 @@ namespace LastLight
             UpdateChargeAudio(charge);
             ApplyShake(dt);
             TickWindowPost();
+            TickGrove();
             UpdateBoltVisual();
             forestAudio?.Tick(head.position, !paused, CombatRecent, dt);
             TickExploration();
@@ -169,13 +170,8 @@ namespace LastLight
         private void Update()
         {
             UpdateHitstop();
-            if (GestureStandby && gestureSource.Failed)
-            {
-                SetGestureEnabled(false);
-                SetProgressNotice("相机连接已中断");
-            }
-            if (MonitoringPose && hadLivePose && Time.realtimeSinceStartup - lastPoseAt > .5f)
-                FailHeadInput("头姿超时，体感已暂停");
+            PollTracking();
+            CheckCameraFailure();
             if (Input.GetKeyDown(KeyCode.F2))
             {
                 if (useHeadTracking) { EndHeadInput(); SetProgressNotice("头姿已关闭"); }
@@ -201,16 +197,21 @@ namespace LastLight
                 ReleaseInputs();
                 SetProgressNotice("正在关闭体感连接");
             }
-            else if (!blocked && Application.isFocused && Input.GetKeyDown(KeyCode.F4)) TogglePair();
+            else if (Application.isFocused && Input.GetKeyDown(KeyCode.F4)) TogglePair();
             else UpdateGestureSwitch(!blocked && Application.isFocused);
-            if (blocked) return;
+            if (blocked)
+            {
+                if (!crossing && useHeadTracking && poseValid)
+                    head.localRotation = Quaternion.Slerp(head.localRotation, relativePose, 1 - Mathf.Exp(-25 * Time.unscaledDeltaTime));
+                return;
+            }
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
             ApplyHorizontalLook(Input.GetAxisRaw("LLLookX"), Input.GetAxis("Mouse X"), Time.deltaTime);
             if (useHeadTracking && poseValid)
                 head.localRotation = Quaternion.Slerp(head.localRotation, relativePose, 1 - Mathf.Exp(-25 * Time.unscaledDeltaTime));
-            else if (!useHeadTracking)
+            else
             {
                 float lookDelta = -Input.GetAxis("Mouse Y") * 2 + Input.GetAxisRaw("LLLookY") * 75 * Time.deltaTime;
                 pitch = Mathf.Clamp(pitch + lookDelta * ui.Options.Look, -65, 65);
@@ -235,11 +236,12 @@ namespace LastLight
                 return;
             }
 
+            bool triggerInteract = RouteRightTrigger(interactPressed, interactTriggerHeld, Time.unscaledTime);
             UpdateLanternCombat();
             if (paused) return;
             if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.JoystickButton1)) ActivateLightShield();
-            HandleWorldActions(Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton0) || interactPressed,
-                Input.GetMouseButtonDown(0) || attackPressed, Input.GetMouseButtonDown(1));
+            HandleWorldActions(Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton0),
+                Input.GetMouseButtonDown(0) || attackPressed, Input.GetMouseButtonDown(1) || triggerInteract);
         }
 
         private void ApplyHorizontalLook(float stick, float mouse, float deltaTime)
@@ -261,7 +263,8 @@ namespace LastLight
             if (!axisAvailable) return false;
             try
             {
-                bool down = Input.GetAxisRaw(axis) > .5f;
+                float pressure = Input.GetAxisRaw(axis);
+                bool down = axis == "LLInteract" ? RightTriggerDown(pressure, held) : pressure > .5f;
                 bool pressed = down && !held;
                 held = down;
                 return pressed;
@@ -285,7 +288,7 @@ namespace LastLight
             }
             // The eye sits below the top of the capsule, so a steep downward ray would hit the player
             // first and silently swallow the interaction. Take the nearest hit that is not our own body.
-            float range = interact && guideLightLearned ? 18f : 3.2f;
+            float range = interact && guideLightLearned ? 18f : SightRange;
             int count = Physics.RaycastNonAlloc(viewMotion.position, viewMotion.forward, aimHits, range, ~0,
                 QueryTriggerInteraction.Ignore);
             RaycastHit hit = default;
@@ -297,6 +300,7 @@ namespace LastLight
                 nearest = aimHits[i].distance;
                 hit = aimHits[i];
             }
+            Observe(hit);
             if (nearest == float.MaxValue)
             {
                 if (attack) PlayMiss();
@@ -308,7 +312,7 @@ namespace LastLight
             {
                 if (attack) PlayMiss();
                 target = null;
-                if (interact) TryGuideLight(hit);
+                if (interact && guideLightLearned) TryGuideLight(hit);
                 return;
             }
 
@@ -345,7 +349,7 @@ namespace LastLight
             // Footfall samples and the body share the same measured ground distance.
             if (speed > .01f)
                 stepPhase = (leadFoot ? Mathf.PI : 0f) + Mathf.PI * (1f - strideRemaining / measuredStride);
-            bool headset = stereo || useHeadTracking;
+            bool headset = stereo || (useHeadTracking && poseValid);
             float comfort = ui.Options.WalkBob * (headset ? .12f : 1f);
             float stride = Mathf.Sin(stepPhase - .34f);
             float down = .5f + .5f * Mathf.Cos(2f * (stepPhase - .34f));
@@ -357,281 +361,6 @@ namespace LastLight
             viewMotion.localRotation = headset ? Quaternion.identity :
                 Quaternion.Euler(.18f*down*stepAmplitude + .62f*settle,0f,-stride*.33f*stepAmplitude) ;
             if (!headset) viewMotion.localRotation = Quaternion.SlerpUnclamped(Quaternion.identity, viewMotion.localRotation, comfort);
-        }
-
-        private void RecenterView()
-        {
-            if (useHeadTracking && !poseValid)
-            {
-                Notify("姿态尚未校准 · 保持眼镜静止");
-                return;
-            }
-            poseOrigin = rawPose;
-            relativePose = Quaternion.identity;
-            pitch = 0f;
-            Notify("视角已归中");
-        }
-
-        private bool UpdateHeadPose(PoseState data)
-        {
-            if (data == null || data.mode != "live" || data.state != "streaming"
-                || !(data.age_ms >= 0f && data.age_ms < 250f)
-                || data.sample == null || !data.sample.calibrated) return false;
-
-            float[] q = data.sample.q;
-            if (q == null || q.Length != 4) return false;
-
-            // Service order is [w, x, y, z], right-handed with Z up.
-            var rotation = new Quaternion(-q[1], -q[3], -q[2], q[0]);
-            float norm = Quaternion.Dot(rotation, rotation);
-            if (!(norm > .25f && norm < 2.25f)) return false;
-
-            lastPoseAt = Time.realtimeSinceStartup;
-            rawPose = rotation.normalized;
-            if (!hadLivePose || poseGeneration != data.generation)
-            {
-                poseOrigin = rawPose;
-                Notify("头姿已校准 · View / Home 归中");
-            }
-            poseGeneration = data.generation;
-            hadLivePose = true;
-            relativePose = Quaternion.Inverse(poseOrigin) * rawPose;
-            return true;
-        }
-
-        private bool startPoseOnce, pairPending, poseStandby;
-        private bool MonitoringPose => useHeadTracking || poseStandby;
-        private static System.Diagnostics.Process retiringPose;
-        private float poseDeadline, lastPoseAt, stableSince = -1f;
-        private int poseRequest;
-        private System.Diagnostics.Process poseChild;
-        private const string DefaultPoseUrl = "http://127.0.0.1:8765/api/state";
-
-        private void BeginHeadInput()
-        {
-            if (useHeadTracking) return;
-            if (poseStandby)
-            {
-                poseStandby = false;
-                useHeadTracking = true;
-                if (startPoseOnce) poseDeadline = Time.realtimeSinceStartup + 25f;
-                // Preserve the original calibrated origin. Wait for a fresh poll before casting.
-                poseValid = false;
-                return;
-            }
-            poseRequest++;
-            useHeadTracking = true;
-            poseValid = hadLivePose = false;
-            stableSince = -1f;
-            poseDeadline = Time.realtimeSinceStartup + 25f;
-            startPoseOnce = poseUrl == DefaultPoseUrl;
-            poseStatus = "头姿连接中";
-            SetProgressNotice("保持眼镜静止，等待校准");
-        }
-
-        private void EndHeadInput()
-        {
-            poseRequest++;
-            poseStandby = pairPending = useHeadTracking = startPoseOnce = poseValid = hadLivePose = false;
-            poseStatus = "头姿未启用";
-            stableSince = -1f;
-            if (poseChild == null) return;
-            try { poseChild.StandardInput.Close(); }
-            catch (System.IO.IOException) { }
-            catch (System.InvalidOperationException) { }
-            retiringPose = poseChild;
-            poseChild = null;
-        }
-
-        internal string PairAction => pairPending || (useHeadTracking && gesturesEnabled) ?
-            "暂停体感" : poseStandby || GestureStandby ? "恢复体感" : "开启头姿与手势";
-
-        internal void TogglePair()
-        {
-            if (pairPending || (useHeadTracking && gesturesEnabled))
-            {
-                pairPending = false;
-                poseStandby = useHeadTracking;
-                useHeadTracking = false;
-                PauseGestureInput();
-                SetProgressNotice(GestureStandby ? "体感已暂停 · 相机仍连接" : "体感已暂停");
-#if UNITY_EDITOR
-                Debug.Log("[LightInput] F4 pause");
-#endif
-                return;
-            }
-            bool resume = poseStandby || GestureStandby;
-            BeginHeadInput();
-            pairPending = true;
-#if UNITY_EDITOR
-            Debug.Log(resume ? "[LightInput] F4 resume" : "[LightInput] F4 start");
-#endif
-            SetProgressNotice(resume ? "正在恢复体感" : "眼镜朝前，静止约三秒");
-        }
-
-        private void ReleaseInputs()
-        {
-            // C tells our bridge to let the owned camera close first. The bridge
-            // handles the bounded wait even if Unity is unloading its scripts.
-            if (poseChild != null && gestureSource != null && gestureSource.OwnsProvider)
-            {
-                try
-                {
-                    var pipe = poseChild.StandardInput.BaseStream;
-                    pipe.WriteByte((byte)'C');
-                    pipe.Flush();
-                }
-                catch (System.IO.IOException) { }
-                catch (System.InvalidOperationException) { }
-            }
-            EndHeadInput();
-            if (gesturesEnabled || gestureSource != null) SetGestureEnabled(false);
-        }
-
-        private void FailHeadInput(string reason)
-        {
-            bool lost = useHeadTracking && hadLivePose;
-            ReleaseInputs();
-            CancelLanternCharge();
-            if (lost) ui.PauseForTrackingLoss();
-            SetProgressNotice(reason);
-#if UNITY_EDITOR
-            Debug.LogWarning("[LightInput] " + reason);
-#endif
-        }
-
-        private bool LaunchPoseBridge()
-        {
-#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
-            // An explicit path opts in to launching a locally configured bridge.
-            string root = System.Environment.GetEnvironmentVariable("WHISPER_LIGHT_POSE_BRIDGE");
-            if (string.IsNullOrWhiteSpace(root) || !System.IO.Path.IsPathRooted(root)) return false;
-            var info = new System.Diagnostics.ProcessStartInfo
-            {
-                WorkingDirectory = root,
-                FileName = System.IO.Path.Combine(root, @".venv\Scripts\python.exe"),
-                Arguments = "-B viewer_3d.py --no-browser --no-record --unity-stdin",
-                UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true
-            };
-            try
-            {
-                if (!System.IO.File.Exists(info.FileName) ||
-                    !System.IO.File.Exists(System.IO.Path.Combine(root, "viewer_3d.py"))) return false;
-                poseChild = System.Diagnostics.Process.Start(info);
-                return poseChild != null;
-            }
-            catch (System.Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is System.InvalidOperationException)
-            {
-                Debug.LogWarning("Could not start pose bridge: " + ex.Message);
-            }
-#endif
-            return false;
-        }
-
-        private IEnumerator ReadPose()
-        {
-            var idle = new WaitForSecondsRealtime(.15f);
-            var period = new WaitForSecondsRealtime(.025f);
-            while (true)
-            {
-                if (!MonitoringPose || (poseStandby && startPoseOnce)) { yield return idle; continue; }
-                int requestId = poseRequest;
-                string endpoint = poseUrl == DefaultPoseUrl ? poseUrl + "?compact=1" : poseUrl;
-                PoseState data = null;
-                if (startPoseOnce && !hadLivePose)
-                {
-                    // Explicit release and F2 still shut down the process. Do not reuse
-                    // an endpoint whose provider has not finished closing its serial port.
-                    if (retiringPose != null)
-                    {
-                        float timeout = Time.realtimeSinceStartup + 13f;
-                        while (retiringPose != null && !retiringPose.HasExited &&
-                               Time.realtimeSinceStartup < timeout && requestId == poseRequest)
-                            yield return null;
-                        if (requestId != poseRequest || !useHeadTracking) continue;
-                        if (retiringPose != null && !retiringPose.HasExited)
-                        {
-                            FailHeadInput("上次姿态服务尚未退出");
-                            continue;
-                        }
-                        retiringPose?.Dispose();
-                        retiringPose = null;
-                    }
-                    startPoseOnce = false;
-                    if (!LaunchPoseBridge())
-                    {
-                        FailHeadInput("未找到姿态服务，请检查本机安装");
-                        continue;
-                    }
-                    // Wait for the localhost bind. No failed HTTP request on cold start.
-                    var ready = poseChild.StandardOutput.ReadLineAsync();
-                    float until = Time.realtimeSinceStartup + 7f;
-                    while (!ready.IsCompleted && requestId == poseRequest && Time.realtimeSinceStartup < until)
-                        yield return null;
-                    if (!MonitoringPose || requestId != poseRequest) continue;
-                    if (!ready.IsCompleted || ready.IsFaulted || ready.IsCanceled ||
-                        (ready.Result != "LXB_READY" && ready.Result != "LXB_EXISTING"))
-                    {
-                        FailHeadInput("姿态服务启动失败");
-                        continue;
-                    }
-                    if (ready.Result == "LXB_EXISTING")
-                    {
-                        poseChild.Dispose();
-                        poseChild = null;
-                    }
-                }
-                float sent = Time.realtimeSinceStartup;
-                using (UnityWebRequest request = UnityWebRequest.Get(endpoint))
-                {
-                    request.timeout = 2;
-                    yield return request.SendWebRequest();
-                    if (!MonitoringPose || requestId != poseRequest) continue;
-                    if (request.result == UnityWebRequest.Result.Success)
-                    {
-                        try { data = JsonUtility.FromJson<PoseState>(request.downloadHandler.text); }
-                        catch (System.ArgumentException) { }
-                    }
-                }
-                float now = Time.realtimeSinceStartup;
-                if (data != null && data.mode != "live")
-                {
-                    FailHeadInput("姿态端口被演示服务占用");
-                    continue;
-                }
-                if (data != null && (data.state == "disconnected" || data.state == "error" || data.state == "stale"))
-                {
-                    FailHeadInput("头姿中断，请检查 ESP32 连接");
-                    continue;
-                }
-                poseValid = now - sent < .35f && UpdateHeadPose(data);
-                if (!poseValid)
-                {
-                    stableSince = -1f;
-                    if (hadLivePose) FailHeadInput("头姿信号中断，体感已暂停");
-                    else if (now > poseDeadline)
-                        FailHeadInput(data == null ? "姿态服务无响应" : "校准未完成，请让眼镜保持静止");
-                    else poseStatus = data == null ? "头姿连接中" : "眼镜朝前，保持静止";
-                }
-                else
-                {
-                    if (stableSince < 0f)
-                    {
-                        stableSince = now;
-#if UNITY_EDITOR
-                        Debug.Log("[LightInput] pose calibrated");
-#endif
-                        if (!poseStandby) SetProgressNotice(pairPending ? "头姿就绪，正在连接外接相机" : "头姿已校准");
-                    }
-                    poseStatus = "头姿在线";
-                    if (pairPending && now - stableSince >= .6f && !paused)
-                    {
-                        pairPending = false;
-                        if (!gesturesEnabled) SetGestureEnabled(true);
-                    }
-                }
-                yield return poseStandby ? idle : period;
-            }
         }
 
         private void InstallMotionBlur()
@@ -651,12 +380,41 @@ namespace LastLight
 
         internal void UpdateMotionBlur()
         {
-            if (motionBlur) motionBlur.enabled.Override(ui.Options.MotionBlur && !paused);
+            if (motionBlur) motionBlur.enabled.Override(ui.Options.MotionBlur && !paused && !stereo);
+        }
+
+        private bool restoreTemporalAA;
+
+        private void MatchEyeFilters(bool split)
+        {
+            // The right camera can start hundreds of frames after the left. Two independent
+            // temporal jitter sequences can disagree even when both eyes see a stationary edge.
+            if (!view.TryGetComponent<PostProcessing.PostProcessLayer>(out var main)) return;
+            if (split)
+            {
+                if (main.antialiasingMode == PostProcessing.PostProcessLayer.Antialiasing.TemporalAntialiasing)
+                {
+                    restoreTemporalAA = true;
+                    main.antialiasingMode = main.subpixelMorphologicalAntialiasing != null &&
+                        main.subpixelMorphologicalAntialiasing.IsSupported()
+                        ? PostProcessing.PostProcessLayer.Antialiasing.SubpixelMorphologicalAntialiasing
+                        : PostProcessing.PostProcessLayer.Antialiasing.FastApproximateAntialiasing;
+                }
+                if (rightEye && rightEye.TryGetComponent<PostProcessing.PostProcessLayer>(out var other))
+                    other.antialiasingMode = main.antialiasingMode;
+            }
+            else if (restoreTemporalAA)
+            {
+                restoreTemporalAA = false;
+                main.antialiasingMode = PostProcessing.PostProcessLayer.Antialiasing.TemporalAntialiasing;
+                if (main.isActiveAndEnabled) main.ResetHistory();
+            }
         }
 
         public void SetStereo(bool enabled)
         {
-            stereo = enabled;
+            sessionStereo = stereo = enabled;
+            UpdateMotionBlur();
             if (enabled && !rightEye)
             {
                 var eye = new GameObject("Right Eye");
@@ -673,10 +431,18 @@ namespace LastLight
                 }
                 AddFog(rightEye);
             }
+            MatchEyeFilters(enabled);
             view.rect = enabled ? new Rect(0, 0, 0.5f, 1) : new Rect(0, 0, 1, 1);
             view.transform.localPosition = enabled ? new Vector3(-0.032f, 0, 0) : Vector3.zero;
             if (rightEye)
             {
+                if(enabled){
+                    rightEye.fieldOfView=view.fieldOfView;
+                    rightEye.nearClipPlane=view.nearClipPlane;
+                    rightEye.farClipPlane=view.farClipPlane;
+                    rightEye.cullingMask=view.cullingMask;
+                    rightEye.transform.localRotation=view.transform.localRotation;
+                }
                 rightEye.gameObject.SetActive(enabled);
                 rightEye.rect = new Rect(0.5f, 0, 0.5f, 1);
                 rightEye.transform.localPosition = new Vector3(0.032f, 0, 0);
@@ -687,7 +453,8 @@ namespace LastLight
         internal void SetPaused(bool value)
         {
             paused = value;
-            if (value) { pairPending = false; CancelLanternCharge(); }
+            if (paused) ClearObservation();
+            if (value) CancelLanternCharge();
             if (view && view.TryGetComponent<LastLightMenuBlur>(out var blur)) blur.enabled = value;
             if (rightEye && rightEye.TryGetComponent<LastLightMenuBlur>(out var rightBlur)) rightBlur.enabled = value;
             UpdateMotionBlur();
@@ -698,6 +465,7 @@ namespace LastLight
 
         private void OnApplicationQuit()
         {
+            CloseTransfer();
             if (ProgressChanged) SaveProgress();
         }
 

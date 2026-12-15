@@ -363,7 +363,7 @@ namespace LastLight
             string name=hoverSite<0?"灯标":places[hoverSite].name;
             if(player.SetAtlasMark(point,name))
             {
-                DeferPin=false;compassVisible=true;toastEnd=-1;
+                DeferPin=false;toastEnd=-1;
                 LastLightSfx.Play("glade_latch",.35f);LastLightSfx.PlayAfter("glade_note2",.06f,.27f);
             }
         }

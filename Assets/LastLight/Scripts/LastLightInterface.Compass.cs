@@ -9,13 +9,12 @@ namespace LastLight
         private const float CompassHalfArc = 65f;
         private const int CompassTickStep = 15;
         private static readonly string[] CompassCardinals = { "N", "E", "S", "W" };
-        private bool compassVisible;
+        private bool compassVisible => Options.Compass;
         internal bool DeferPin { get; set; }
         private bool horizontalLatched;
         internal void FollowJourney()
         {
             DeferPin = player.HasAtlasMark;
-            compassVisible = true;
         }
         private float compassHeading;
 
@@ -62,7 +61,6 @@ namespace LastLight
             return c;
         }
 
-        private void ToggleCompass() => compassVisible = !compassVisible;
 
         private void UpdateCompass(CompassDisplay c, Transform target, string landmark)
         {

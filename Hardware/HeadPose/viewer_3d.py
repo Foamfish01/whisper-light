@@ -63,7 +63,7 @@ class Stream:
         self.lock = threading.RLock()
         self.stop = threading.Event()
         self.reconnect = threading.Event()
-        self.filter = Attitude()
+        self.filter = Attitude(continuous=getattr(self.args, "unity_stream", False))
         self.latest = None
         self.last_rx = None
         self.history = deque(maxlen=360)
@@ -83,7 +83,7 @@ class Stream:
         self.thread = threading.Thread(target=self.run, daemon=True)
 
     def reset_filter(self):
-        self.filter = Attitude()
+        self.filter = Attitude(continuous=getattr(self.args, "unity_stream", False))
         self.heading = 0.0
         self.latest = None
         self.history.clear()
@@ -197,20 +197,47 @@ class Stream:
             else:
                 raise ValueError('未知操作。')
 
+    def wait_for_board(self, blocked):
+        # Only observe enumeration here. Never open an arbitrary port or use a
+        # reset to force detection. After I/O failure require a real change.
+        while not self.stop.is_set():
+            try:
+                matches = [p.device for p in ports() if (p.vid, p.pid) == (0x303A, 0x1001)]
+                if blocked not in matches:
+                    blocked = None
+                if len(matches) == 1 and not blocked:
+                    return matches[0]
+                state = 'fault' if blocked else 'ambiguous' if len(matches) > 1 else 'absent'
+            except (OSError, serial.SerialException):
+                state = 'enumeration_error'
+            with self.lock:
+                self.state = state
+                self.message = '等待唯一的 ESP32 接入' if state == 'absent' else '请检查 ESP32 连接'
+            self.stop.wait(1.25)
+        return None
+
     def live(self):
+        watch = getattr(self.args, 'unity_stream', False) and not self.args.port
+        blocked = None
+        busy_delay = 2
         while not self.stop.is_set():
             self.reconnect.clear()
+            opened = False
             try:
-                port = choose_port(self.args.port)
+                port = self.wait_for_board(blocked) if watch else choose_port(self.args.port)
+                if not port or self.stop.is_set():
+                    return
                 conn = serial.Serial(port=None, baudrate=115200, timeout=.2)
                 conn.dtr = conn.rts = False
                 conn.port = port
                 with conn:
+                    opened = True
+                    busy_delay = 2
                     with self.lock:
                         self.reset_filter()
                         self.port = port
                         self.state = 'waiting'
-                        self.message = '串口已连接；请静止约 3 秒，等待零偏校准。'
+                        self.message = '等待首帧' if watch else '串口已连接；请静止约 3 秒，等待零偏校准。'
                     last_valid = time.monotonic()
                     buf = bytearray()
                     while not self.stop.is_set() and not self.reconnect.is_set():
@@ -230,7 +257,9 @@ class Stream:
                             elif text.startswith('#'):
                                 with self.lock:
                                     self.message = text[:300]
-                        if time.monotonic() - last_valid > 5:
+                        # The board may boot late. Keep the same open handle
+                        # for a quiet port; the freshness check already gates input.
+                        if not watch and time.monotonic() - last_valid > 5:
                             raise RuntimeError('连续 5 秒未收到有效姿态')
                         if len(buf) > 4096:
                             buf.clear()
@@ -246,6 +275,20 @@ class Stream:
                     self.latest = None
                     self.last_rx = None
                     self.message = f'未连接：{exc}。采集已暂停。确认设备恢复后再手动重连。'
+                if watch:
+                    # A busy COM port has never been opened by us. Allow its
+                    # owner to finish. Never retry a failed live handle by timer.
+                    if not opened and (isinstance(exc, PermissionError) or
+                                       'PermissionError(13,' in str(exc) or
+                                       getattr(exc, 'winerror', None) in (5, 32)):
+                        with self.lock:
+                            self.state = 'busy'
+                        self.stop.wait(busy_delay)
+                        busy_delay = min(30, busy_delay * 2)
+                        blocked = None
+                    else:
+                        blocked = port
+                    continue
                 # A shared USB controller may be stalled. Never reopen it on a timer.
                 while not self.stop.is_set() and not self.reconnect.wait(.25):
                     pass
@@ -400,9 +443,12 @@ def main():
     parser.add_argument('--speed', type=float, default=1, help='CSV replay speed')
     parser.add_argument('--http-port', type=int, default=8765)
     parser.add_argument('--unity-stdin', action='store_true', help='Stop when the owning game closes its input pipe')
+    parser.add_argument('--unity-stream', action='store_true', help='Publish compact live states to the owning game')
     parser.add_argument('--no-browser', action='store_true')
     parser.add_argument('--no-record', action='store_true', help='Do not start saving a CSV automatically')
     args = parser.parse_args()
+    if args.unity_stream and (not args.unity_stdin or args.port or args.demo or args.replay):
+        parser.error('--unity-stream requires automatic live Unity input')
     if args.list_ports:
         for port in sorted(ports()):
             print(f'{port.device}: {port.description} [{port.hwid}]')
@@ -461,6 +507,18 @@ def main():
     url = f'http://127.0.0.1:{server.server_port}'
     if args.unity_stdin:
         print('LXB_READY', flush=True)
+        if args.unity_stream:
+            def publish():
+                # Independent of serial reads. Unity drains the pipe on a
+                # background thread and only uses the newest sample each frame.
+                while not stream.stop.is_set():
+                    data = stream.snapshot(compact=True)
+                    try:
+                        print(json.dumps(data, separators=(',', ':'), allow_nan=False), flush=True)
+                    except (OSError, ValueError):
+                        return
+                    stream.stop.wait(.011 if data['state'] == 'streaming' else .10)
+            threading.Thread(target=publish, name='Unity pose', daemon=True).start()
     else:
         print(f'3D IMU viewer: {url}\nMode: {stream.mode}. Ctrl+C to stop.', flush=True)
     if not args.no_browser:

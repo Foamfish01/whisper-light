@@ -75,6 +75,14 @@ namespace LastLight
                 best = 4f;
                 cool = true;
             }
+            // Two optional gifts. Neither changes the maximum nor bypasses the post-cast delay.
+            if(jobPaid[10] && !cool && best>1.5f)best+=2f;
+            if(jobPaid[11] && best<5f && TryShunLight(position,out _)){best=5f;cool=true;}
+            if (best < 4f && HoldingLantern && NearDew(position))
+            {
+                best=4f;
+                cool=true;
+            }
             if (best <= 0f) return;
             RechargePerSecond = best;
             RechargeCool = cool;

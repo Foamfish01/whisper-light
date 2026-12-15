@@ -11,10 +11,9 @@ namespace LastLight.Editor
     public static class LastLightBuilder
     {
         private const string Root = "Assets/LastLight";
-        private const string DemoScene = Root + "/Scenes/WhisperLightDemo.unity";
         private static Material grass, soil, wood, stone, water, brass, glow;
 
-        [MenuItem("Last Light/Generate Open Source Demo")]
+        [MenuItem("Last Light/Build Legacy Prototype Scene")]
         public static void BuildScene()
         {
             if (EditorSceneManager.GetActiveScene().isDirty)
@@ -116,9 +115,7 @@ namespace LastLight.Editor
             BuildResources(rocks);
             BuildPlayer();
             AssetDatabase.SaveAssets();
-            if (!EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), DemoScene))
-                throw new InvalidOperationException("Could not save the demo scene.");
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(DemoScene, true) };
+            EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), Root + "/Scenes/LegacyPrototype.unity");
             SceneView.lastActiveSceneView?.LookAt(new Vector3(0, 3, -1), Quaternion.Euler(32, 28, 0), 55);
             Debug.Log("[LastLight] Prototype scene generated with Kenney assets.");
         }
@@ -265,7 +262,7 @@ namespace LastLight.Editor
         public static void SavePlayerPrefab()
         {
             if (Application.isBatchMode)
-                EditorSceneManager.OpenScene(DemoScene);
+                EditorSceneManager.OpenScene(Root + "/Scenes/LastLight.unity");
             var scene = EditorSceneManager.GetActiveScene();
             var player = scene.GetRootGameObjects().Select(root => root.GetComponent<LastLightPlayer>()).FirstOrDefault(owner => owner);
             if (!player || !player.head || !player.view)
@@ -340,10 +337,10 @@ namespace LastLight.Editor
         {
             string alternate = Environment.GetEnvironmentVariable("LASTLIGHT_BUILD_OUTPUT");
             string output = string.IsNullOrWhiteSpace(alternate)
-                ? System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../Builds/WhisperLight/WhisperLight.exe"))
+                ? System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../../../_work/LastLight-Windows/最后一盏灯.exe"))
                 : System.IO.Path.GetFullPath(alternate);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(output));
-            var report = BuildPipeline.BuildPlayer(new[] { DemoScene }, output, BuildTarget.StandaloneWindows64, BuildOptions.None);
+            var report = BuildPipeline.BuildPlayer(new[] { Root + "/Scenes/LastLight.unity" }, output, BuildTarget.StandaloneWindows64, BuildOptions.None);
             Debug.Log("[LastLightBuild] result=" + report.summary.result);
             EditorApplication.Exit(report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? 0 : 1);
         }

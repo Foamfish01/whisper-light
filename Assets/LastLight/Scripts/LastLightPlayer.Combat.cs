@@ -54,7 +54,7 @@ namespace LastLight
         private void ApplyShake(float unscaledDt)
         {
             if (!viewShake) return;
-            bool headset = stereo || useHeadTracking;
+            bool headset = stereo || (useHeadTracking && poseValid);
             float strength = paused || headset ? 0f : shakeAmount;
             float t = Time.unscaledTime * 43f;
             viewShake.localPosition = new Vector3(Mathf.Sin(t * 1.3f), Mathf.Sin(t * 1.7f + 1.1f), 0f)

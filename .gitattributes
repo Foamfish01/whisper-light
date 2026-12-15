@@ -1,12 +1,11 @@
-* text=auto
-*.cs text
-*.py text
-*.shader text
-*.unity text
-*.prefab text
-*.meta text
-*.ttf binary
-*.fbx binary
-*.png binary
-*.jpg binary
-*.dll binary
+* -text
+*.cs text eol=lf
+*.md text eol=lf
+*.cmd text eol=crlf
+*.ps1 text eol=lf
+*.py text eol=lf
+*.cpp text eol=lf
+*.h text eol=lf
+*.c text eol=lf
+*.shader text eol=lf
+*.asset -text

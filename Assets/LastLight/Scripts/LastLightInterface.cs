@@ -84,20 +84,7 @@ namespace LastLight
                 Vector2.one * 0.5f, 100f, 0, SpriteMeshType.FullRect, Vector4.one * border) : null;
         }
 
-        private bool pauseAfterPassage;
-        internal void FinishPassage()
-        {
-            if(pauseAfterPassage) Show(Page.Pause);
-            else player.SetPaused(page!=Page.Play);
-            pauseAfterPassage=false;
-        }
-
-        internal void PauseForTrackingLoss()
-        {
-            if(player.InPassage) { pauseAfterPassage=true;return; }
-            player.Notify("头姿连接已中断 · F2 可切换手柄 / 鼠标");
-            if (page == Page.Play) Show(Page.Pause);
-        }
+        internal void FinishPassage() => player.SetPaused(page != Page.Play);
 
         internal void OpenStorage(LastLightInventory container)
         {
@@ -113,7 +100,6 @@ namespace LastLight
                 saveOptions = false;
             }
 
-            if (page == Page.Slots && next == Page.Play && (player.HasAtlasMark || !player.FollowingMain)) compassVisible = true;
             bool wasPlaying = page == Page.Play;
             page = next;
             if (page != Page.Backpack && storage != null)
@@ -179,7 +165,6 @@ namespace LastLight
             }
             if (page == Page.Play)
             {
-                if (Input.GetKeyDown(KeyCode.M)) ToggleCompass();
                 bool main = Input.GetKeyDown(KeyCode.K) || taskTap && horizontal<0;
                 if (main || taskTap || Input.GetKeyDown(KeyCode.J))
                 {
@@ -315,7 +300,7 @@ namespace LastLight
             {
                 case Page.Senses:
                     if(index==0) { player.SelectJourney(-1); Show(Page.Play); }
-                    else if(index==1) { ToggleCompass(); RefreshMenu(); }
+                    else if(index==1) { player.RecenterView(); Show(Page.Play); }
                     else if(index==2) { player.SetStereo(!player.stereo); UpdateLayout(); RefreshMenu(); }
                     else if(index==3)
                     {
@@ -326,7 +311,8 @@ namespace LastLight
                     else GoBack();
                     return;
                 case Page.Pause:
-                    if (index==3) { player.SaveProgress(true); RefreshMenu(); }
+                    if (index==8) { player.RecenterView(); Show(Page.Play); }
+                    else if (index==3) { player.SaveProgress(true); RefreshMenu(); }
                     else if (index==5) OpenChart(gamepad);
                     else if (index==7) ReturnToTitle();
                     else
@@ -338,6 +324,7 @@ namespace LastLight
                     return;
                 case Page.Options:
                     if (index == Options.Labels.Length) GoBack();
+                    else if (index == LastLightOptions.CompassIndex) ChangeOption(index, Options.Compass ? 0f : 1f);
                     else if (index == LastLightOptions.MotionBlurIndex) ChangeOption(index, Options.MotionBlur ? 0f : 1f);
                     return;
                 case Page.Credits:
@@ -405,6 +392,7 @@ namespace LastLight
             bool changed = inventoryVersion != inventory.Version;
             if (changed) inventoryVersion = inventory.Version;
             TickArt();
+            AdvanceReading();
             UpdateHud(left, changed);
             if (player.stereo) UpdateHud(right, changed);
             Vector2 pointer = Input.mousePosition;
@@ -443,13 +431,27 @@ namespace LastLight
             if (stereoLayout) Fit(right, width, scale, guiScale);
         }
 
-        private static void Fit(Display display, float width, float scale, float guiScale)
+        private void Fit(Display display, float width, float scale, float guiScale)
         {
             if (scale <= 0) return;
             float fitted = scale * (guiScale / LastLightOptions.MaxGuiScale);
             display.Layout.localScale = new Vector3(fitted, fitted, 1);
             // Keep the scaled layout bounds aligned with the viewport edges.
             display.Layout.sizeDelta = new Vector2(width / fitted, Screen.height / fitted);
+            // Lens edges are unreliable on the split display. Keep the inventory and status
+            // meters together and leave space below the compass for the mission and reading.
+            if (stereoLayout)
+            {
+                Vector2 size = display.Layout.sizeDelta;
+                float top = Mathf.Clamp(size.y * .077f, 32, 110);
+                float side = Mathf.Min(size.x * .074f, size.x * .5f - 436f);
+                display.Mission.anchoredPosition = new Vector2(side, -top - 67f);
+                display.Compass.Root.anchoredPosition = new Vector2(0, -top);
+                display.Quickbar.anchoredPosition = new Vector2(0, Mathf.Min(size.y * .105f, 144));
+                display.Sight.Root.localScale = new Vector3(1.18f, 1.18f, 1f);
+                return;
+            }
+            display.Sight.Root.localScale = Vector3.one;
             float edgePadding = 8f * (scale / fitted);
             display.Mission.anchoredPosition = new Vector2(edgePadding, -edgePadding);
             display.Compass.Root.anchoredPosition = new Vector2(0, -1.4f * edgePadding);

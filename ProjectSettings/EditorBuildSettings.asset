@@ -6,6 +6,6 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/LastLight/Scenes/WhisperLightDemo.unity
-    guid: c517961ef93cdfd4d8ce5649bee5ae8d
+    path: Assets/LastLight/Scenes/LastLight.unity
+    guid: 5fcd1e09119045f47b72a6ec37dc865e
   m_configObjects: {}

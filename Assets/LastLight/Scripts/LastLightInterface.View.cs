@@ -53,7 +53,7 @@ namespace LastLight
             internal CanvasGroup HudOpacity;
             internal RawImage Veil;
             internal Text Verse;
-            internal string ResourceHint;
+            internal SightDisplay Sight;
             internal readonly RectTransform[] Menus = new RectTransform[(int)Page.Atlas];
             internal readonly CanvasGroup[] MenuOpacity = new CanvasGroup[(int)Page.Atlas];
             internal int TransitionMenu = -1;
@@ -70,7 +70,7 @@ namespace LastLight
             internal Text SlotStatus, CraftStatus, RouteTitle, RouteStatus;
             internal readonly Image[] RouteButtons = new Image[8], RouteLights = new Image[8];
             internal readonly Text[] RouteNames = new Text[8];
-            internal readonly Image[] PauseButtons = new Image[8], SenseButtons = new Image[5];
+            internal readonly Image[] PauseButtons = new Image[9], SenseButtons = new Image[5];
             internal readonly Text[] SenseCaptions = new Text[5];
             internal readonly Image[] OptionRows = new Image[LastLightOptions.Count + 1];
             internal readonly Slider[] Sliders = new Slider[LastLightOptions.Count];
@@ -78,16 +78,14 @@ namespace LastLight
             internal readonly Cell[] Hotbar = new Cell[LastLightInventory.HotbarSize];
             internal readonly Cell[] Bag = new Cell[InventoryEnd];
             internal Cell Offhand;
-            internal Image BagClose, CreditsBack, MotionToggle;
+            internal Image BagClose, CreditsBack, MotionToggle, CompassToggle;
+            internal Text PoseReadout;
             internal CanvasGroup StorageOpacity;
             internal Text CarryCount;
             internal RectTransform StoragePanel;
             internal readonly Cell[] Storage = new Cell[LastLightPlayer.StorageSize];
             internal LastLightEngraving StorageCursor;
             internal Image CarryIcon;
-            internal LastLightObject ResourceTarget;
-            internal int ResourceStage;
-            internal bool LampReady;
             internal RectTransform Health, Energy, Sprint;
             internal LastLightRechargeView Recharge;
         }
@@ -118,12 +116,13 @@ namespace LastLight
             d.Resources=Label(d.Mission,"",Bottom,0,25,222,22,13,Muted,TextAnchor.MiddleLeft);
 
             d.Compass = BuildCompass(d.Hud);
+            d.Sight = BuildReading(d.Hud);
             d.Aim = Plate(d.Hud, "View reticle", Center, 0, 0, 22, 22, Paper);
             d.Aim.sprite = aim;
             d.Aim.preserveAspect = true;
-            var aimShadow = d.Aim.gameObject.AddComponent<Shadow>();
+            var aimShadow = d.Aim.gameObject.AddComponent<UnityEngine.UI.Outline>();
             aimShadow.effectColor = new Color(0, 0, 0, 0.85f);
-            aimShadow.effectDistance = new Vector2(1, -1);
+            aimShadow.effectDistance = new Vector2(.91f, -.91f);
             d.Aim.enabled = aim != null;
             d.GestureLamp = Plate(d.Hud, "Gesture lantern", Center, 0, -27, 16, 18, Paper);
             d.GestureLamp.sprite = icons[(int)Supply.Lantern];
@@ -158,6 +157,9 @@ namespace LastLight
                 d.PauseButtons[index] = Action(panel, actions[index], Top, 135, -91 - index * 46, 294, 38, () => Activate(action));
             }
 
+            d.PoseReadout = Label(panel, "", Center, -173, 157, 221, 27, 17, Gold);
+            Plate(panel, "Recenter backing", Center, -173, -99, 181, 38, new Color32(10, 24, 30, 236)).raycastTarget = false;
+            d.PauseButtons[8] = Action(panel, "视角回中", Center, -173, -99, 183, 40, () => Activate(8));
             d.PauseNotice = Label(panel, "", Bottom, 135, 33, 308, 26, 15, Muted);
             panel = Window(d, Page.Senses, "视野与体感", 458, 362);
             for (int i=0; i<d.SenseButtons.Length; i++)
@@ -166,7 +168,7 @@ namespace LastLight
                 var button=d.SenseButtons[i]=Action(panel, i==0?"追踪主线":i==4?"返回":"", Top,0,-96-i*52,337,41,()=>Activate(row));
                 d.SenseCaptions[i]=button.GetComponentInChildren<Text>();
             }
-            panel = Window(d, Page.Options, "设置", 540, 490);
+            panel = Window(d, Page.Options, "设置", 540, 534);
             for (int index = 0; index < Options.Labels.Length; index++)
             {
                 int option = index;
@@ -174,11 +176,12 @@ namespace LastLight
                 Frame(row.transform, actionPanel, Tile, 1.16f).name = "Setting surface";
                 Frame(row.transform, actionFrame, WindowBorder, 1.16f);
                 Label(row.transform, Options.Labels[index], Center, -158, 0, 128, 30, 16, Paper, TextAnchor.MiddleLeft);
-                if (option == LastLightOptions.MotionBlurIndex)
+                if (option == LastLightOptions.MotionBlurIndex || option == LastLightOptions.CompassIndex)
                 {
                     Image toggle = Action(row.transform, "", Center, 22, 0, 200, 30, () => Activate(option));
-                    toggle.name = "Motion blur toggle";
-                    d.MotionToggle = toggle;
+                    if (option == LastLightOptions.CompassIndex)
+                    { toggle.name = "Compass toggle"; d.CompassToggle = toggle; }
+                    else { toggle.name = "Motion blur toggle"; d.MotionToggle = toggle; }
                     d.Values[index] = toggle.GetComponentInChildren<Text>();
                 }
                 else
@@ -206,9 +209,13 @@ namespace LastLight
             BuildWorkshopAndTitle(d);
             BuildChart(d);
 
-            panel = Window(d, Page.Credits, "素材鸣谢", 460, 266);
-            Label(panel, "界面边框和准星 · Kenney\n物品图标 · Delapouite、Lorc / Game-icons.net\n装备模型 · Poly Haven\nWisp Soul · seyXR / Sketchfab", Top,
-                0, -127, 382, 103, 16, Paper);
+            panel = Window(d, Page.Credits, "素材鸣谢", 574, 408);
+            Label(panel, "界面与准星 · Kenney\n物品图标 · Delapouite、Lorc / Game-icons.net\n装备 · Poly Haven　　　 雾灵 · seyXR", Top,
+                0, -101, 516, 80, 16, Paper);
+            Label(panel, "山谷生灵   /   Sketchfab", Top, 0, -165, 490, 28, 16, Gold);
+            Label(panel, "石灵 · shadow798　　　 霜脊 · InaLaAtzu\n衔曦鸟 · NORBERTO-3D　　 逐云兽 · witsanusuperball\n蜂鸟 · Animal Animator　　 噬露灵 · Witsanu Superball\n林兔 · WildMesh 3D  (CC BY-NC 4.0)", Top,
+                0, -238, 534, 104, 16, Paper);
+            Label(panel, "其余六套山谷生灵模型 · CC BY 4.0", Top, 0, -311, 496, 26, 14, Muted);
             d.CreditsBack = Action(panel, "返回", Bottom, 0, 42, 158, 40, GoBack);
 
             d.CarryIcon = Plate(d.Layout, "Item on cursor", Center, 0, 0, 37, 37, Paper);
@@ -528,15 +535,21 @@ namespace LastLight
                 d.Errand.color=selected && !pin ? Paper : Muted;
             }
             var guide=selected ? side : main;
+            if (page == Page.Pause) d.PoseReadout.text = player.poseStatus;
+            if (page == Page.Senses)
+            {
+                d.SenseCaptions[2].text = player.stereo ? "切换到单目" : "切换到双目";
+                d.SenseCaptions[3].text = player.PairAction;
+            }
             if (page == Page.Play) UpdateCompass(d.Compass, guide.target, guide.landmark);
             d.LostEnergy.gameObject.SetActive(player.LightCapacity<100);
             d.LostEnergy.anchorMin=Vector2.right*(player.LightCapacity*.01f);
             UpdateMenuTransition(d);
-            d.Aim.rectTransform.sizeDelta = Vector2.one * (Options.Crosshair * (1f + player.AttackPulse * 0.15f));
+            ShowReading(d);
             d.GestureLamp.enabled = player.GestureEnabled || player.GestureStandby;
             if (d.GestureLamp.enabled)
             {
-                d.GestureLamp.rectTransform.anchoredPosition = Vector2.down * (Options.Crosshair * .5f + 15f);
+                d.GestureLamp.rectTransform.anchoredPosition = d.Aim.rectTransform.anchoredPosition + Vector2.down * (d.Aim.rectTransform.sizeDelta.x * .5f + 15f);
                 d.GestureLamp.color = player.GestureStandby ? new Color(.43f, .63f, .79f, .75f) :
                     !player.GestureOnline ? CellOutline :
                     !player.HandInView ? Paper : Color.Lerp(Gold, LuminousYellow, player.LanternCharge);
@@ -549,17 +562,7 @@ namespace LastLight
             if (!player.LightReboundReady) energyTint = Color.Lerp(energyTint, recovery, player.RechargePulse*.85f);
             d.Energy.GetComponent<Image>().color = Color.Lerp(energyTint, LuminousYellow, player.LanternCharge);
             UpdateMeter(d.Sprint, player.SprintStamina, vertical: true);
-            var focus = player.AimTarget;
-            int stage = focus ? focus.HarvestStage : 0;
-            bool ready = focus && focus.completed;
-            if (changed || (focus && (focus.IsLetterProp || focus.kind == ObjectKind.RelayLens || focus.kind == ObjectKind.PatrolBrazier)) || d.ResourceTarget != focus || d.ResourceStage != stage || d.LampReady != ready)
-            {
-                d.ResourceTarget = focus;
-                d.ResourceStage = stage;
-                d.LampReady = ready;
-                d.ResourceHint = focus ? focus.ResourceHint(player) : null;
-            }
-            d.Resources.text = player.InputHint ?? player.ProgressNotice ?? d.ResourceHint ?? player.LampCarryHint ?? string.Empty;
+            d.Resources.text = player.InputHint ?? player.ProgressNotice ?? player.LampCarryHint ?? string.Empty;
             d.Mission.sizeDelta=new Vector2(266,(hasSide || preview ? 136 : 77)+(d.Resources.text.Length>0 ? 28 : 0));
             d.PauseNotice.text = player.ProgressNotice ?? string.Empty;
             if (!changed) return;
@@ -592,7 +595,7 @@ namespace LastLight
             }
             if(page==Page.Senses)
             {
-                d.SenseCaptions[1].text=compassVisible ? "收起罗盘" : "显示罗盘";
+                d.SenseCaptions[1].text="视角回中";
                 d.SenseCaptions[2].text=player.stereo ? "切换到单目" : "切换到双目";
                 d.SenseCaptions[3].text=player.PairAction;
                 for(int i=0;i<d.SenseButtons.Length;i++) Emphasize(d.SenseButtons[i],i==focus);
@@ -608,6 +611,7 @@ namespace LastLight
                     d.Values[index].text = Options.Display(index);
                     Emphasize(d.OptionRows[index], index == focus);
                 }
+                Emphasize(d.CompassToggle, focus == LastLightOptions.CompassIndex);
                 Emphasize(d.MotionToggle, focus == LastLightOptions.MotionBlurIndex);
                 Emphasize(d.OptionRows[LastLightOptions.Count], focus == LastLightOptions.Count);
             }

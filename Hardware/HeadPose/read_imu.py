@@ -72,12 +72,13 @@ def compose(a, b):
 
 
 class Attitude:
-    def __init__(self, calibration=True):
+    def __init__(self, calibration=True, *, continuous=False):
         self.q = None
         self.last_t = None
         self.bias = [0., 0., 0.]
         self.window = deque(maxlen=600)
         self.calibration = calibration
+        self.continuous = continuous
         self.calibrated = False
 
     def update(self, s):
@@ -101,7 +102,10 @@ class Attitude:
                 if max(statistics.pstdev(v) for v in values) < 0.008:
                     self.bias = [statistics.mean(v) for v in values]
                     self.calibrated = True
-                    self.q = None
+                    # The headset has already been tracking since the first packet.
+                    # Updating bias must not reset yaw to the initial heading.
+                    if not self.continuous:
+                        self.q = None
         if self.q is None and norm > 1e-6:
             roll = math.atan2(a[1], a[2])
             pitch = math.atan2(-a[0], math.hypot(a[1], a[2]))

@@ -35,6 +35,8 @@ namespace LastLight
         private bool engaged;
 
         internal bool Defeated { get; private set; }
+        internal float CurrentHealth => Mathf.Max(health,0f);
+        internal float FullHealth => MaxHealth;
 
         internal void Initialize(LastLightPlayer owner, Terrain ground, GameObject model, string asset)
         {

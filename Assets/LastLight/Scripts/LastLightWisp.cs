@@ -32,6 +32,8 @@ namespace LastLight
         private bool critFlash;
 
         internal bool Defeated { get; private set; }
+        internal float CurrentHealth => Mathf.Max(health,0f);
+        internal float FullHealth => MaxHealth;
         internal float DefeatedAt { get; private set; }
 
         internal void Initialize(LastLightPlayer owner, Terrain ground, GameObject source)
@@ -42,12 +44,21 @@ namespace LastLight
             body = Instantiate(source, transform).transform;
             body.localScale *= .92f;
             body.name = "Wisp Soul";
-            var shader = Shader.Find("Standard");
+            var shader = Resources.Load<Shader>("LastLightMoonlit");
+            if (!shader) shader=Shader.Find("Standard");
             if (shader)
             {
-                palette[0] = CreateMaterial(shader, new Color(.145f, .20f, .20f), new Color(.028f, .083f, .078f));
-                palette[1] = CreateMaterial(shader, new Color(.062f, .070f, .064f), new Color(.018f,.054f,.069f));
-                palette[2] = CreateMaterial(shader, new Color(.28f, .20f, .145f), new Color(.27f, .11f, .041f));
+                bool violet=Mathf.Sin(home.x*.13f+home.z*.29f)<-.15f;
+                Color soul=violet ? new Color(.48f,.32f,1f) : new Color(.08f,.84f,.87f);
+                palette[0]=CreateMaterial(shader,violet ? new Color(.22f,.15f,.45f) : new Color(.066f,.275f,.375f),soul*.064f);
+                palette[1]=CreateMaterial(shader,violet ? new Color(.084f,.06f,.18f) : new Color(.038f,.077f,.165f),soul*.014f);
+                palette[2]=CreateMaterial(shader,new Color(1,.67f,.36f),new Color(.72f,.24f,.045f));
+                if(palette[0].HasProperty("_Aura"))
+                    for(int i=0;i<palette.Length;i++)
+                    {
+                        palette[i].SetColor("_Edge",i==2 ? new Color(1,.56f,.16f) : soul);
+                        palette[i].SetFloat("_Aura",i==0 ? .72f : .23f);
+                    }
                 foreach (Renderer mesh in body.GetComponentsInChildren<Renderer>())
                 {
                     Material[] materials = mesh.sharedMaterials;
@@ -74,7 +85,7 @@ namespace LastLight
         private static Material CreateMaterial(Shader shader, Color color, Color emission)
         {
             var material = new Material(shader) { color = color };
-            material.SetFloat("_Glossiness", .19f);
+            if(material.HasProperty("_Glossiness"))material.SetFloat("_Glossiness", .19f);
             material.EnableKeyword("_EMISSION");
             material.SetColor("_EmissionColor", emission);
             return material;
@@ -212,10 +223,11 @@ namespace LastLight
         private void SetGlow(float now)
         {
             if (!palette[0]) return;
-            Color glow = strikeAt > 0f ? new Color(.88f, .34f, .12f)
-                : now < flashUntil ? (critFlash ? new Color(1f, .66f, .30f) : new Color(.38f, .27f, .17f))
-                : now < revealedUntil ? new Color(.25f, .52f, .67f) : new Color(.042f,.145f,.16f) * (.94f+.15f*Mathf.Sin(now*2.2f));
-            palette[0].SetColor("_EmissionColor", glow);
+            float warn=strikeAt>0f ? 1-Mathf.Clamp01((strikeAt-now)/AttackWindup) : 0;
+            var state=new Vector4(warn,Mathf.Clamp01((revealedUntil-now)*3),Mathf.Clamp01((flashUntil-now)*(critFlash ? 6:4)),0);
+            if(palette[0].HasProperty("_State"))
+                foreach(var part in palette) part.SetVector("_State",state);
+            else palette[0].SetColor("_EmissionColor",strikeAt>0 ? new Color(.9f,.38f,.11f) : new Color(.05f,.27f,.32f));
         }
 
         private void ReceiveHit(LastLightStrike strike)

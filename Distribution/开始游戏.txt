@@ -1,0 +1,30 @@
+﻿光栖  /  WHISPER LIGHT     1.0.0
+Windows 64 位
+
+请先完整解压压缩包。游戏不需要安装 Unity、Python 或额外驱动。
+普通显示器  双击 Play-Desktop.cmd，单画面启动，无需眼镜或摄像头。
+左右双目    双击 Whisper Light.exe，按 F3 可切换画面。
+请保留 Whisper Light_Data、MonoBleedingEdge、UnityPlayer.dll 等同目录文件。
+
+第一次来到雾谷
+在主菜单选择「新存档」，挑一个空位。在塔屋厨房可以听电台，沿罗盘下楼可以找到第一只物资箱。
+开箱或收集材料时请靠近并对准目标。主手提灯时，按住 G 或右扳机，松开发射。
+
+                       键鼠                  XInput 手柄
+行走 / 转向            WASD / 鼠标           左摇杆 / 右摇杆
+交互                   F 或鼠标右键          A
+提灯施法               G                     RT（主手提灯）或 X
+采集                   鼠标右键              RT（主手持工具）
+攻击 / 光盾            鼠标左键 / Q          LT / B
+切换快捷栏             滚轮或 1 至 8         LB / RB
+背包 / 地图            E / Tab               Y / 十字键下
+暂停 / 回中            Esc / Home            Menu / View
+全屏                   Alt + Enter
+任务罗盘默认开启，可在设置中关闭。
+
+可选体感
+ESP32 头姿与指定外接摄像头需要单独部署配套桥接程序。使用说明见仓库 Hardware 目录。
+已部署时双目入口会优先查找 ESP32，再尝试外接手势相机。F4 暂停输入，Shift + F4 释放游戏启动的设备。
+存档位置为 %USERPROFILE%\AppData\LocalLow\DefaultCompany\Whisper Light
+
+https://github.com/Foamfish01/whisper-light

@@ -226,6 +226,7 @@ namespace LastLight
         private void ReturnToTitle()
         {
             if (!player.SaveProgress(true)) return;
+            player.KeepTrackingForTitle();
             SceneManager.LoadScene(player.gameObject.scene.name);
         }
     }

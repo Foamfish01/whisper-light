@@ -1,0 +1,90 @@
+﻿LastLightDusk/Dawn/credit.txt
+Model Information:
+* title:	Phoenix
+* source:	https://sketchfab.com/3d-models/phoenix-243fea4f846f44d18d37bf371272b7ec
+* author:	NORBERTO-3D (https://sketchfab.com/norberto3d)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Phoenix" (https://sketchfab.com/3d-models/phoenix-243fea4f846f44d18d37bf371272b7ec) by NORBERTO-3D (https://sketchfab.com/norberto3d) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+LastLightDusk/Frost/credit.txt
+Model Information:
+* title:	Ice Elemental
+* source:	https://sketchfab.com/3d-models/ice-elemental-aad46bfde099472481b1536428a122ae
+* author:	InaLaAtzu (https://sketchfab.com/InaLaAtzu)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Ice Elemental" (https://sketchfab.com/3d-models/ice-elemental-aad46bfde099472481b1536428a122ae) by InaLaAtzu (https://sketchfab.com/InaLaAtzu) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+LastLightDusk/Rune/credit.txt
+Model Information:
+* title:	Rock Elemental
+* source:	https://sketchfab.com/3d-models/rock-elemental-1ffc25dee83048f8a6239c116ad77c44
+* author:	shadow798 (https://sketchfab.com/shaow798)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Rock Elemental" (https://sketchfab.com/3d-models/rock-elemental-1ffc25dee83048f8a6239c116ad77c44) by shadow798 (https://sketchfab.com/shaow798) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+LastLightDusk/Wind/credit.txt
+Model Information:
+* title:	Cloud Jumper
+* source:	https://sketchfab.com/3d-models/cloud-jumper-57d9e166f58144ecbef8771075f75097
+* author:	witsanusuperball (https://sketchfab.com/witsanusuperball)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Cloud Jumper" (https://sketchfab.com/3d-models/cloud-jumper-57d9e166f58144ecbef8771075f75097) by witsanusuperball (https://sketchfab.com/witsanusuperball) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+LastLightGrove/Bird/credit.txt
+Model Information:
+* title:	Hummingbird – Rigged, 6 Animations (Open Bill)
+* source:	https://sketchfab.com/3d-models/hummingbird-rigged-6-animations-open-bill-d9b448ac1025485e843d54bebf35390a
+* author:	Animal Animator (https://sketchfab.com/animalanimator)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Hummingbird – Rigged, 6 Animations (Open Bill)" (https://sketchfab.com/3d-models/hummingbird-rigged-6-animations-open-bill-d9b448ac1025485e843d54bebf35390a) by Animal Animator (https://sketchfab.com/animalanimator) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+LastLightGrove/Drift/credit.txt
+Model Information:
+* title:	Ice Sprite
+* source:	https://sketchfab.com/3d-models/ice-sprite-67dd9141a0644459b27b32c6a6c699db
+* author:	Witsanu Superball (https://sketchfab.com/witsanusuperball)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Ice Sprite" (https://sketchfab.com/3d-models/ice-sprite-67dd9141a0644459b27b32c6a6c699db) by Witsanu Superball (https://sketchfab.com/witsanusuperball) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+LastLightGrove/Hare/credit.txt
+Model Information:
+* title:	RABBIT - Realistic 3D Model (DEMO FREE)
+* source:	https://sketchfab.com/3d-models/rabbit-realistic-3d-model-demo-free-d70284ea0d7644988bdcd327c3ffb59a
+* author:	WildMesh 3D (https://sketchfab.com/WildMesh_3D)
+
+Model License:
+* license type:	CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+* requirements:	Author must be credited. No commercial use.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "RABBIT - Realistic 3D Model (DEMO FREE)" (https://sketchfab.com/3d-models/rabbit-realistic-3d-model-demo-free-d70284ea0d7644988bdcd327c3ffb59a) by WildMesh 3D (https://sketchfab.com/WildMesh_3D) licensed under CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)

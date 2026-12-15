@@ -211,9 +211,10 @@ namespace LastLight
     {
         private const string Prefix = "LastLight.UI.";
         internal const int MotionBlurIndex = 7;
-        internal const int Count = 8;
+        internal const int CompassIndex = 8;
+        internal const int Count = 9;
         internal const float MaxGuiScale = 1.10f;
-        internal readonly string[] Labels = { "视角灵敏度", "准星大小", "主音量", "画质等级", "步行摇晃", "手提灯亮度", "界面大小", "动态模糊" };
+        internal readonly string[] Labels = { "视角灵敏度", "准星大小", "主音量", "画质等级", "步行摇晃", "手提灯亮度", "界面大小", "动态模糊", "任务罗盘" };
         private readonly float[] values = new float[Count];
         internal float Look => values[0];
         internal float Crosshair => values[1];
@@ -221,11 +222,12 @@ namespace LastLight
         internal float LanternBrightness => values[5];
         internal float GuiScale => values[6];
         internal bool MotionBlur => values[MotionBlurIndex] > 0f;
+        internal bool Compass => values[CompassIndex] > 0f;
         internal float this[int index] => values[index];
 
         internal LastLightOptions()
         {
-            float[] defaults = { 1f, 22f, 1f, QualitySettings.GetQualityLevel(), 0.65f, 1f, 1f, 0f };
+            float[] defaults = { 1f, 22f, 1f, QualitySettings.GetQualityLevel(), 0.65f, 1f, 1f, 0f, 1f };
             for (int index = 0; index < values.Length; index++)
                 Set(index, PlayerPrefs.GetFloat(Prefix + index, defaults[index]), false);
         }
@@ -252,7 +254,7 @@ namespace LastLight
                 default: return 1f;
             }
         }
-        internal float Step(int index) => index == 1 || index == 3 || index == MotionBlurIndex ? 1f : 0.05f;
+        internal float Step(int index) => index == 1 || index == 3 || index == MotionBlurIndex || index == CompassIndex ? 1f : 0.05f;
         internal string Display(int index)
         {
             if (index == 3)
@@ -263,6 +265,7 @@ namespace LastLight
                 int known = Array.IndexOf(english, name);
                 return known >= 0 ? chinese[known] : name;
             }
+            if (index == CompassIndex) return Compass ? "开" : "关";
             if (index == MotionBlurIndex) return MotionBlur ? "开" : "关";
             if (index == 1) return values[index].ToString("0");
             return Mathf.RoundToInt(values[index] * 100) + "%";

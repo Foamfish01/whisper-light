@@ -239,6 +239,35 @@ namespace LastLight
             }
         }
 
+        // Dew rises from the clearing and condenses around a small star. A warm edge
+        // appears while the lantern is drawing light. Keep the effect out of the near plane.
+        internal void DewSpring(Vector3 center, bool flowing)
+        {
+            float distance=(center-eye).magnitude;
+            float alpha=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.48f,1.38f,distance)) *
+                        Mathf.Clamp01((19f-distance)*.24f);
+            if(alpha<=0)return;
+            float beat=.5f+.5f*Mathf.Sin(time*2.5f);
+            float phase=time*.92f;
+            var middle=center+Vector3.up*(beat*.14f);
+            var gold=new Color(1,.69f,.24f);
+            var pearl=new Color(.68f,.99f,1f);
+            Star(middle,.31f+beat*.09f,Ice,alpha*.43f,0,1,true);
+            Star(middle,.16f,pearl,alpha*.92f,.13f*Mathf.Sin(phase),.54f);
+            Star(middle,.053f,Color.white,alpha,.77f);
+            for(int i=0;i<16;i++)
+            {
+                float u=Mathf.Repeat(i*.38197f+time*(flowing?.49f:.26f),1f);
+                float spin=i*2.4f+phase+u*1.7f;
+                float radius=(1f-u)*(.45f+.13f*Mathf.Sin(i*3.1f))+.055f;
+                var p=middle+new Vector3(radius*Mathf.Cos(spin),-.74f+u*.97f,radius*Mathf.Sin(spin));
+                Color color=flowing && i%2==0?gold:Color.Lerp(Ice,pearl,u);
+                float strength=Mathf.Sin(Mathf.PI*u)*alpha;
+                Star(p,.075f,color,strength*.35f,0,1,true);
+                Star(p,.032f,color,strength,spin,.67f);
+            }
+        }
+
         internal void PostMotes(Vector3 center,bool enemy,int seed)
         {
             Color tint=enemy?Iris:Honey;

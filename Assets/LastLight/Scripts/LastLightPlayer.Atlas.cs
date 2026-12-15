@@ -114,11 +114,22 @@ namespace LastLight
             if(pierRepairWest)Add(pierRepairWest.transform.position,AtlasKind.Bridge,"浅湾栈桥",pierDeck&&pierDeck.activeSelf?"栈桥已修复":"栈桥待修",pierDeck&&pierDeck.activeSelf);
             if(shoreAngler)Add(new Vector3(AnglerMist.x,AnglerMist.y,AnglerMist.z),shoreAngler.Defeated?AtlasKind.Camp:AtlasKind.Danger,
                 "浅湾游光",shoreAngler.Defeated?"诱灯鱼已退":"诱灯鱼出没",shoreAngler.Defeated);
+            if(dewNearby)Add(dewGround,AtlasKind.Star,"林间凝露","提灯靠近 · 每秒恢复 4 光能",true);
+            foreach(var unit in driftPool)if(unit && unit.Alive)
+                Add(unit.Home,AtlasKind.Danger,"噬露灵","蓄光驱散 · 辉光 ×1");
             foreach(var site in patrols)
             {
                 // Secret unguarded caches are still found on foot.
                 if(!site.chest || site.radius<=0f)continue;
                 bool safe=site.Defeated;
+                if (site.spirit)
+                {
+                    bool warm=site.brazier && site.brazier.completed;
+                    string note=!safe ? site.spirit.Title+" · "+site.spirit.Hint : warm ? "灯火已归 · 可回能" :
+                        !site.claimed ? "雾已散 · 可取物资" : site.brazier ? DuskStep(site) : "已取物资";
+                    Add(site.center,warm?AtlasKind.Lamp:safe?AtlasKind.Camp:AtlasKind.Danger,site.name,note,safe);
+                    continue;
+                }
                 string state=site.claimed?"物资已收取":safe?"雾已散 · 可取物资":site.tide?"潮汐水母驻守":
                     site.shell?(site==BellCamp?"伏壳兽 · 窃光":"伏壳兽驻守"):site.roaming?"雾灵巡游":"雾灵驻守";
                 Add(site.center,safe?AtlasKind.Camp:AtlasKind.Danger,site.name,state,safe);

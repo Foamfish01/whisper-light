@@ -21,6 +21,8 @@ namespace LastLight
         private readonly RaycastHit[] sightHits = new RaycastHit[10];
 
         internal bool Defeated { get; private set; }
+        internal float CurrentHealth => Mathf.Max(health,0f);
+        internal float FullHealth => 120f;
         internal bool Vulnerable => state == State.Vulnerable || Time.time < exposedUntil;
 
         internal void Initialize(LastLightPlayer owner, Terrain ground)

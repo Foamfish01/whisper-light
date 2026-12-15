@@ -6,7 +6,7 @@ namespace LastLight
 {
     public sealed partial class LastLightPlayer
     {
-        private static readonly string[] JobNames = { "巡灯札记", "湖岸补给线", "两处驿火", "双驿折光", "潮声来信", "循光安家", "窗下的回信", "三盏窗灯" };
+        private static readonly string[] JobNames = { "巡灯札记", "湖岸补给线", "两处驿火", "双驿折光", "潮声来信", "循光安家", "窗下的回信", "三盏窗灯", "石缝藏灯", "借火渡霜", "衔回朝阳", "风停在灯下" };
         private static readonly int[] LogSites = { 0, 1, 2 };
         private readonly bool[] jobPaid = new bool[JobNames.Length];
         private bool radioRegistered;
@@ -38,7 +38,8 @@ namespace LastLight
         {
             PatrolSite site = FindPatrol(target);
             if (site == null || site.claimed || !site.Defeated) return false;
-            if (!Inventory.TryAddPatrolReward(site.wood, site.stone, site.glow, Supply.Empty))
+            bool windGift=site.species==DuskKind.Wind;
+            if (!Inventory.TryAddPatrolReward(site.wood, site.stone, site.glow, windGift ? Supply.CampfireKit : Supply.Empty))
             {
                 SetProgressNotice("背包空间不足");
                 return false;
@@ -46,6 +47,7 @@ namespace LastLight
             site.claimed = target.completed = true;
             LastLightSfx.PlayAt(site.roaming?"glade_parcel":"chest_open", target.transform.position, .73f);
             SetProgressNotice($"木 {site.wood} · 石 {site.stone} · 辉光 {site.glow}");
+            if (windGift) SetProgressNotice("取回篝火 · 在风台旁布灯");
             if (IsWindowPatrol(site)) CollectWindowPart(site);
             RequestProgressSave();
             return true;
@@ -55,6 +57,7 @@ namespace LastLight
         {
             PatrolSite site = FindPatrol(target);
             if (site == null || !site.Defeated || target.completed) return false;
+            if (site.spirit) return KindleDusk(site,false);
             if (!Inventory.TrySpend(2, 1, 1)) return false;
             IgnitePatrolBrazier(target, false);
             RefreshRelayHalos();
@@ -78,6 +81,11 @@ namespace LastLight
             }
             PatrolSite site = FindPatrol(target);
             if (site == null) return null;
+            if (site.spirit)
+            {
+                if (!site.Defeated) return site.spirit.Hint;
+                if (target==site.brazier) return target.completed ? null : DuskStep(site);
+            }
             if (!site.Defeated) return site==BellCamp ? "蓄光打断窃光" : "雾中有守卫";
             if (IsWindowPatrol(site)) return site==BellCamp ? "取回钟舌和灯材" : "取回曲谱和灯材";
             if (target == site.brazier && target.completed)
@@ -102,6 +110,7 @@ namespace LastLight
             int ready = ReadyJob();
             if (ready >= 0)
             {
+                if (ready>=8) return PayDusk(ready);
                 Supply kit = ready == WindowJob ? Supply.CampfireKit : ready == LetterJob ? Supply.HangingLampKit : ready == 0 ? Supply.HangingLampKit : ready == 4 ? Supply.CampfireKit : (ready == 2 || ready == 5) ? Supply.BeaconKit : Supply.Empty;
                 if (!Inventory.TryAddPatrolReward(ready == 1 ? 5 : 0, ready == 1 ? 4 : 0, ready == 1 ? 3 : ready == 3 ? 4 : ready == WindowJob ? 2 : ready == LetterJob ? 3 : 0, kit))
                 {
@@ -128,6 +137,7 @@ namespace LastLight
         private bool CanTrack(int job)
         {
             if (!radioRegistered || !patrolRadio || job < 0 || job >= jobPaid.Length || jobPaid[job]) return false;
+            if (job>=8) return DuskAvailable(job);
             if (job == WindowJob) return WindowAvailable;
             if (job == LetterJob) return LettersAvailable;
             if (job == 3) return HasRelay;
@@ -167,6 +177,7 @@ namespace LastLight
         private bool JobReady(int job)
         {
             if (jobPaid[job]) return false;
+            if (job>=8) return DuskComplete(job);
             if (job == WindowJob) return windowSolved;
             if (job == LetterJob) return LettersAvailable && ReadLetters == havens.Length;
             if (job == 5) return LitHomes==havens.Length;
@@ -207,6 +218,7 @@ namespace LastLight
                 return true;
             }
 
+            if (job>=8) return DuskGuide(job,out guide);
             if (job == 5) return GuideHomes(out guide);
             LastLightObject marker;
             string destination;
@@ -309,10 +321,15 @@ namespace LastLight
                     if (site.wisp) site.wisp.SetDefeated(true);
                     if (site.shell) site.shell.SetDefeated(true);
                     if (site.tide) site.tide.SetDefeated(true);
+                    if (site.spirit) site.spirit.SetDefeated(true);
                     cleared = site.cleared = true;
                     if(site.releasedLife)site.releasedLife.SetActive(true);
                 }
-                if (fire) IgnitePatrolBrazier(site.brazier, true);
+                if (fire)
+                {
+                    IgnitePatrolBrazier(site.brazier,true);
+                    if (site.spirit) ReleaseDusk(site,true);
+                }
             }
             RestoreRelay(world);
             if (cleared) RebuildPatrolClear();

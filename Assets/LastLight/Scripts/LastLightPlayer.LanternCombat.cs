@@ -28,13 +28,44 @@ namespace LastLight
             }
         }
 
+        // A press has exactly one owner. A lantern in the off hand never
+        // steals the right trigger from tools or normal interactions.
+        private bool rightTriggerCharging;
+        private int triggerSlot;
+        private static bool RightTriggerDown(float pressure, bool held) => pressure > (held ? .09f : .22f);
+        private bool RouteRightTrigger(bool pressed, bool held, float now)
+        {
+            if (rightTriggerCharging)
+            {
+                if (Inventory.MainHand != Supply.Lantern || Inventory.Selected != triggerSlot || !held)
+                {
+                    bool release = !held && Inventory.MainHand == Supply.Lantern && Inventory.Selected == triggerSlot;
+                    float duration = now - padLightDown;
+                    rightTriggerCharging = false;
+                    padLightDown = -1f;
+                    if (release) CastLanternBolt(duration >= ChargeSeconds);
+                }
+                return false;
+            }
+            if (!pressed) return false;
+            if (Inventory.MainHand != Supply.Lantern) return true;
+            if (keyLightDown < 0f && padLightDown < 0f)
+            {
+                ResetGesture(true);
+                rightTriggerCharging = true;
+                triggerSlot = Inventory.Selected;
+                padLightDown = now;
+            }
+            return false;
+        }
+
         private void UpdateLanternCombat()
         {
             float now = Time.unscaledTime;
             if (gesturesEnabled && (Input.GetKeyDown(KeyCode.G) || Input.GetKeyDown(KeyCode.JoystickButton2)))
                 ResetGesture(true);
-            if (Input.GetKeyDown(KeyCode.G)) keyLightDown = now;
-            if (Input.GetKeyDown(KeyCode.JoystickButton2)) padLightDown = now;
+            if (Input.GetKeyDown(KeyCode.G) && padLightDown < 0f) keyLightDown = now;
+            if (Input.GetKeyDown(KeyCode.JoystickButton2) && padLightDown < 0f && keyLightDown < 0f) padLightDown = now;
             if (Application.isFocused) PollGesture();
             if (keyLightDown >= 0f && !Input.GetKey(KeyCode.G))
             {
@@ -42,7 +73,7 @@ namespace LastLight
                 keyLightDown = -1f;
                 CastLanternBolt(held >= ChargeSeconds);
             }
-            if (padLightDown >= 0f && !Input.GetKey(KeyCode.JoystickButton2))
+            if (!rightTriggerCharging && padLightDown >= 0f && !Input.GetKey(KeyCode.JoystickButton2))
             {
                 float held = now - padLightDown;
                 padLightDown = -1f;
@@ -87,6 +118,7 @@ namespace LastLight
         private void CancelLanternCharge()
         {
             ResetGesture(true);
+            rightTriggerCharging = false;
             keyLightDown = padLightDown = -1f;
             UpdateChargeAudio(0f);
         }
@@ -128,7 +160,15 @@ namespace LastLight
                 end = nearest.point;
                 normal = nearest.normal;
                 var lens = nearest.collider.GetComponentInParent<LastLightObject>();
-                if (charged) ChargeRelay(lens);
+                if (charged)
+                {
+                    ChargeRelay(lens);
+                    if (lens && lens.kind==ObjectKind.PatrolBrazier)
+                    {
+                        var camp=FindPatrol(lens);
+                        if (camp!=null && camp.species==DuskKind.Frost) KindleDusk(camp,true);
+                    }
+                }
                 if (lens && lens.kind==ObjectKind.WindowChime) UseLetterProp(lens);
                 if (nearest.collider.GetComponentInParent<LastLightActionTarget>() is LastLightActionTarget enemy)
                 {
@@ -188,11 +228,17 @@ namespace LastLight
             bool crossing = Time.time - crossedAt < .65f;
             bool drawRelay = ShowRelay;
             bool window = ShowWindowMagic;
-            if (prism == null && !window && !drawRelay && !crossing && !guarding && age > .74f + shotFlight && charge <= 0f && activeGlows == 0) return;
+            if (prism == null && !drawGrove && !duskVisible && !window && !drawRelay && !crossing && !guarding && age > .74f + shotFlight && charge <= 0f && activeGlows == 0) return;
             if (prism == null) prism = new LastLightPrism();
             prism.Begin(viewMotion,Time.time);
             if (drawRelay) DrawRelay(prism);
             if (window) DrawWindowMagic(prism);
+            if (duskVisible) DrawDusk(prism);
+            if(drawGrove)
+            {
+                foreach(var unit in driftPool)if(unit)unit.Draw(prism);
+                if(dewNearby)prism.DewSpring(DewCenter,dewInside && RechargeCool && RechargePerSecond==4f);
+            }
             if (crossing) prism.Cross(viewMotion.position + viewMotion.forward * 1.5f, Time.time - crossedAt);
             if (guarding)
                 prism.Guard(viewMotion.position + viewMotion.forward * 1.34f, shield, blockAge);

@@ -217,6 +217,10 @@ namespace LastLight
                 RequestProgressSave();
             }
             else if (enemy && !enemy.Defeated) enemy.RevealByLight();
+            else if (hit.collider.TryGetComponent<LastLightDrift>(out var drift) && drift.Alive)
+                drift.Dazzle();
+            else if (hit.collider.TryGetComponent<LastLightDuskGuardian>(out var spirit) && !spirit.Defeated)
+                spirit.Illuminate();
             else if (hit.collider.TryGetComponent<LastLightShellback>(out var shell) && shell.ExposeByGuideLight()) { }
             else if (hit.collider.TryGetComponent<LastLightAngler>(out var angler) && !angler.Defeated)
                 angler.ExposeByGuideLight();

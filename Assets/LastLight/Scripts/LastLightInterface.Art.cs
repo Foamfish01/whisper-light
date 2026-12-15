@@ -120,6 +120,7 @@ namespace LastLight
                 var pause=d.Menus[(int)Page.Pause-1];
                 var inset=Rect(pause,"The watch",Center,-173,0,248,410).gameObject.AddComponent<RawImage>();
                 inset.material=evening;inset.raycastTarget=false;
+                inset.transform.SetSiblingIndex(2);
                 inset.uvRect=new UnityEngine.Rect(.565f,0,248f/775,1);
                 Frame(inset.transform,menuFrame,Edge,1.27f);
                 Etch(pause,InkForm.Filigree,AtlasKind.Star,Center,-173,-140,138,12,Brass);

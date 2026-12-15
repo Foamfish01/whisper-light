@@ -8,7 +8,7 @@ namespace LastLight
     {
 
         private const int WindowJob = 6, LetterJob = 7;
-        private static readonly int[] WindowJobOrder = {WindowJob,0,1,2,3,4,5,LetterJob};
+        private static readonly int[] WindowJobOrder = {WindowJob,0,8,9,10,11,1,2,3,4,5,LetterJob};
         private const string LetterAssets = "LastLightRoutes/Letters/";
         private const string CounterAsset = "LastLightRoutes/Table/";
         private const string CopperAsset = "LastLightEquipment/lantern/";

@@ -1,0 +1,10 @@
+@echo off
+chcp 65001 >nul
+cd /d "%~dp0"
+if not exist ".venv\Scripts\python.exe" (
+  echo [错误] 找不到 .venv，请先按 ../README.md 建好环境。
+  pause
+  exit /b 1
+)
+".venv\Scripts\python.exe" flash_firmware.py %*
+pause

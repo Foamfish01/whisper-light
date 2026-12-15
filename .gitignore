@@ -36,5 +36,13 @@ camera_choice.txt
 *.pfx
 *.keystore
 /.vsconfig
-/ProjectSettings/UnityConnectSettings.asset
-/ProjectSettings/Packages/com.unity.testtools.codecoverage/Settings.json
+
+/Build/
+/LocalBuild/
+**/native/build/
+*.suo
+*.tmp
+*.log
+*.key
+*.crt
+*.dmp

@@ -32,6 +32,7 @@ namespace LastLight
             public int version;
             public string checkpoint;
             public int charts;
+            public string grove;
             public Vector2 mapMark;
             public string markName;
             public string haven;
@@ -184,6 +185,7 @@ namespace LastLight
             Inventory.RestoreSlots(data.pack, data.selected);
             towerStorage.RestoreSlots(data.storage);
             RestoreWorld(world);
+            RestoreGrove(data.grove);
             RestoreBuiltLights(data.lights);
             RestoreBinding(data.haven);
             RestoreAtlas(data);
@@ -216,7 +218,7 @@ namespace LastLight
                 data = JsonUtility.FromJson<ProgressFile>(File.ReadAllText(file));
                 if (data == null) return ReadResult.Invalid;
                 if (data.version > ProgressVersion) return ReadResult.Future;
-                if (data.version < 1 || data.checkpoint != BedCheckpoint ||
+                if (!ValidGrove(data.grove) || data.version < 1 || data.checkpoint != BedCheckpoint ||
                     data.selected < 0 || data.selected >= LastLightInventory.HotbarSize ||
                     !LastLightInventory.ValidSlots(data.pack, LastLightInventory.SlotCount) ||
                     !LastLightInventory.ValidSlots(data.storage, StorageSize) || data.world == null || !ValidBuiltLights(data.lights))
@@ -317,6 +319,7 @@ namespace LastLight
             return new ProgressFile
             {
                 version = ProgressVersion,
+                grove = groveClear.Count==0?null:Convert.ToBase64String(groveMask),
                 checkpoint = BedCheckpoint,
                 haven = BoundKey(),
                 charts = AtlasLevel, mapMark = AtlasMark, markName = AtlasMarkName,
