@@ -112,9 +112,18 @@ namespace LastLight
                 case ObjectKind.Wick: symbol=AtlasKind.Lamp;detail=done?"暖光 · 恢复光能":"借火 · 消耗 12 光能";break;
                 case ObjectKind.PatrolBrazier: symbol=AtlasKind.Lamp;detail=node.ResourceHint(this)??"恢复光能";break;
                 case ObjectKind.ForestWard: symbol=AtlasKind.Lamp;detail=done?"林路已明":"提灯驱雾";break;
-                case ObjectKind.ForestTowerBeacon: case ObjectKind.LakeTowerBeacon:
-                    symbol=AtlasKind.Tower;detail=done?"灯塔已亮":"清除守卫后点灯";break;
-                case ObjectKind.ForestTowerSideLamp: symbol=AtlasKind.Lamp;detail=done?"灯火已燃":"废塔侧灯";break;
+                case ObjectKind.ForestTowerBeacon:
+                    symbol=AtlasKind.Tower;
+                    detail=done?"灯塔已亮":forestBoss && forestBoss.Defeated?"点灯 · 习得引光":"击败缠灯兽后点灯";
+                    break;
+                case ObjectKind.LakeTowerBeacon:
+                    symbol=AtlasKind.Tower;
+                    detail=done?"灯塔已亮":lakeGuard && lakeGuard.Defeated?"点灯 · 习得光盾":"击败沉钟守卫后点灯";
+                    break;
+                case ObjectKind.ForestTowerSideLamp:
+                    symbol=AtlasKind.Lamp;
+                    detail=node.beacon && node.beacon.enabled?"灯火已燃":guideLightLearned?"引光点灯":"提灯点燃";
+                    break;
                 case ObjectKind.WindowPost: case ObjectKind.WindowChime: case ObjectKind.WindowClock:
                 case ObjectKind.HavenLetter: symbol=AtlasKind.Letter;detail=node.ResourceHint(this);break;
                 default: detail=node.ResourceHint(this)??node.Prompt();break;

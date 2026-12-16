@@ -285,7 +285,7 @@ async function updateRelease(){
     if(major<1 || (major===1 && minor<1))return;
     $('.release').href=asset.browser_download_url;
     $('#version').textContent=release.tag_name;
-    if(release.tag_name!=='v1.1.0')$('#packageNote').textContent='本次下载包含的内容详见版本说明。';
+    if(release.tag_name!=='v1.1.1')$('#packageNote').textContent='本次下载包含的内容详见版本说明。';
     $('#size').textContent=Math.round(asset.size/1048576)+' MiB';
   }catch{/* Keep the checked-in download. */}
 }

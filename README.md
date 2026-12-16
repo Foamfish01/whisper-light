@@ -2,7 +2,7 @@
 
 > 接下十五份委托，沿路点灯，驱散山雾。
 
-**[进入游戏官网](https://foamfish01.github.io/whisper-light/)**　·　**[下载 Windows 64 位免安装版（1.1.0）](https://github.com/Foamfish01/whisper-light/releases/download/v1.1.0/JuYueGuiShan-1.1.0-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/Foamfish01/whisper-light/releases/tag/v1.1.0)　·　[玩家手册](Docs/游戏说明书.md)　·　[可选体感设备](Hardware/README.md)
+**[进入游戏官网](https://foamfish01.github.io/whisper-light/)**　·　**[下载 Windows 64 位免安装版（1.1.1）](https://github.com/Foamfish01/whisper-light/releases/download/v1.1.1/JuYueGuiShan-1.1.1-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/Foamfish01/whisper-light/releases/tag/v1.1.1)　·　[玩家手册](Docs/游戏说明书.md)　·　[可选体感设备](Hardware/README.md)
 
 [![星夜山谷与守灯塔，点击进入游戏官网](Website/media/night.webp)](https://foamfish01.github.io/whisper-light/)
 
@@ -29,7 +29,7 @@
 
 ## 从塔屋出发
 
-Windows 版与源码均为 **v1.1.0**。查看[完整手册](Docs/游戏说明书.md)。
+Windows 版与源码均为 **v1.1.1**。查看[完整手册](Docs/游戏说明书.md)。
 
 ![瞭望塔里的第一天](Docs/Images/tower.png)
 

@@ -86,6 +86,7 @@ namespace LastLight
         {
             if (target != lakeBeacon || !lakeGuard || !lakeGuard.Defeated || lakeBeacon.completed) return false;
             IgniteLakeTower();
+            RequestProgressSave();
             Notify("习得光盾 · Q / 手柄 B");
             return true;
         }

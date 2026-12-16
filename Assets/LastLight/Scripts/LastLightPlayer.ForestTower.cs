@@ -20,14 +20,13 @@ namespace LastLight
         private float nextGuideCast;
         private bool guideLightLearned;
 
-        internal bool ForestChallengeOpen => forestWard && forestWard.completed;
         internal Vector4 ForestTowerMistVolume { get; private set; }
         internal float ForestTowerMistStrength => !forestTowerBeacon ? 0f : !forestTowerBeacon.completed ? 1f
             : 1f - Mathf.SmoothStep(0f, 1f, (Time.time - towerLitAt) / TowerRevealTime);
 
         private void InstallForestTower(Terrain terrain)
         {
-            if (!forestWard) return;
+            if (!terrain || !respawnPoint || respawnPoint.name != "Bedside respawn") return;
             var kit = Resources.Load<GameObject>(ForestTowerAsset + "fort");
             var creature = Resources.Load<GameObject>(ForestTowerAsset + "Gargoyle/model");
             var stone = Resources.Load<Material>(ForestTowerAsset + "FortressStone");
@@ -39,7 +38,9 @@ namespace LastLight
 
             Vector3 center = new Vector3(1332.91f, 0f, 1728.27f);
             if (!Walkable(terrain, center, out center)) return;
-            Vector3 forward = Vector3.ProjectOnPlane(center - forestWard.transform.position, Vector3.up).normalized;
+            // An optional encounter. Keep the original approach even if the woodland cache failed to spawn.
+            Vector3 approach = forestWard ? forestWard.transform.position : new Vector3(1329.23f, 0f, 1708.61f);
+            Vector3 forward = Vector3.ProjectOnPlane(center - approach, Vector3.up).normalized;
             Vector3 across = Vector3.Cross(Vector3.up, forward);
             var site = new GameObject("林间废塔").transform;
             site.SetPositionAndRotation(center, Quaternion.LookRotation(forward));
@@ -166,16 +167,16 @@ namespace LastLight
         {
             if (lamp && lamp == forestTrailLamp)
             {
-                if (!guideLightLearned || lamp.beacon.enabled) return false;
+                if ((!HoldingLantern && !guideLightLearned) || lamp.beacon.enabled) return false;
                 BeginTowerLamp(lamp.beacon, 1.7f);
                 LastLightSfx.PlayAt("fire_ignite", lamp.beacon.transform.position, .66f);
                 lamp.completed = true;
                 return true;
             }
-            if (!ForestChallengeOpen || !forestBoss || !lamp || (lamp != forestSideLamp && lamp != forestTowerBeacon)) return false;
+            if (!forestBoss || !lamp || (lamp != forestSideLamp && lamp != forestTowerBeacon)) return false;
             if (lamp == forestSideLamp)
             {
-                if (!forestBoss.Defeated && Inventory.MainHand != Supply.Lantern && Inventory.Offhand != Supply.Lantern)
+                if (!forestBoss.Defeated && !HoldingLantern && !guideLightLearned)
                     return false;
                 if (!lamp.beacon.enabled) LastLightSfx.PlayAt("fire_ignite", lamp.beacon.transform.position, .69f);
                 BeginTowerLamp(lamp.beacon, 1.6f);
@@ -185,6 +186,7 @@ namespace LastLight
 
             if (!forestBoss.Defeated || forestTowerBeacon.completed) return false;
             IgniteForestTower();
+            RequestProgressSave();
             Notify("习得引光 · 对准远处灯具或敌人，按 F / 手柄 A");
             return true;
         }

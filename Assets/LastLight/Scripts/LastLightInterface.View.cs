@@ -226,7 +226,7 @@ namespace LastLight
             Label(panel, "界面与准星 · Kenney\n物品图标 · Delapouite、Lorc / Game-icons.net\n装备 · Poly Haven　　　 雾灵 · seyXR", Top,
                 0, -101, 516, 80, 16, Paper);
             Label(panel, "山谷生灵   /   Sketchfab", Top, 0, -165, 490, 28, 16, Gold);
-            Label(panel, "石灵 · shadow798　　　 霜脊 · InaLaAtzu\n衔曦鸟 · NORBERTO-3D　　 逐云兽 · witsanusuperball\n蜂鸟 · Animal Animator　　 噬露灵 · Witsanu Superball", Top,
+            Label(panel, "石灵 · shadow798　　　 霜脊 · InaLaAtzu\n衔曦鸟 · NORBERTO-3D　　 逐云兽 · witsanusuperball\n噬露灵 · Witsanu Superball", Top,
                 0, -238, 534, 104, 16, Paper);
             Label(panel, "建筑与生灵鸣谢详见随附素材说明", Top, 0, -311, 496, 26, 14, Muted);
             d.CreditsBack = Action(panel, "返回", Bottom, 0, 42, 158, 40, GoBack);
@@ -529,19 +529,17 @@ namespace LastLight
             return label;
         }
 
-        private void UpdateHud(Display d, bool changed)
+        private void UpdateHud(Display d, bool changed, string completed,
+            (string completed, string destination, Transform target, string landmark) guide, bool selected)
         {
-            var main = player.MainJourney();
-            bool selected = player.TryPatrolGuide(out var job) && !player.FollowingMain;
             bool pin = player.HasAtlasMark && !DeferPin;
-            var guide = selected ? job : main;
-            d.Completed.text = main.completed;
+            d.Completed.text = completed;
             d.Destination.text = guide.destination;
             d.MainSign.color = d.Completed.color = pin ? Muted : Gold;
             d.Destination.color = pin ? Muted : Paper;
             // A selected route is part of the same campaign, never a competing destination.
             d.Commission.gameObject.SetActive(selected);
-            if (selected) d.Commission.text = job.completed;
+            if (selected) d.Commission.text = guide.completed;
             d.Destination.rectTransform.anchoredPosition = new Vector2(13,selected ? -73 : -50);
             if (page == Page.Pause) d.PoseReadout.text = player.poseStatus;
             if (page == Page.Senses)

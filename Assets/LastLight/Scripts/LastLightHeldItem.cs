@@ -17,7 +17,10 @@ namespace LastLight
         private readonly Material[] materials = new Material[ModelNames.Length];
         private readonly bool offhand;
         private Material lanternSurface;
-        private int lanternEmissionId;
+        private static readonly int LampPower = Shader.PropertyToID("_LampPower");
+        private static readonly int Chamber = Shader.PropertyToID("_Chamber");
+        private static readonly int ChamberUp = Shader.PropertyToID("_ChamberUp");
+        private static readonly int Charge = Shader.PropertyToID("_Charge");
         private Supply equipped;
         private Transform lanternGlass;
         private Vector3 glassCenter;
@@ -77,6 +80,9 @@ namespace LastLight
             anchor.localRotation = lantern
                 ? Quaternion.Euler(pendulum*10f*hand + attack*38f, sweep*2f - side*attack*21f, (pendulum*6f+sweep*2f)*hand)
                 : Quaternion.Euler(attack*55f - reach*4.7f*hand, -side*attack*32f - side*reach*2.2f*hand, side*attack*15f);
+            // Keep the luminous chamber above the bottom edge, including the outer eye in split view.
+            if (equipped == Supply.Lantern)
+                anchor.localPosition += new Vector3(stereo ? -side * .092f : 0f, .138f, .10f);
             if (equipped == Supply.BeaconKit || equipped == Supply.CampfireKit)
                 anchor.localPosition += new Vector3(-side * (stereo ? .016f : .056f), .093f, .06f);
             if (!offhand && tool)
@@ -153,10 +159,16 @@ namespace LastLight
             float down = Mathf.InverseLerp(.14f,.72f,-anchor.parent.forward.y);
             lamp.intensity = 1.44f * glow * Mathf.Lerp(1f,.47f,down);
             lamp.enabled = glow > 0.002f;
-            if (hasLantern && materials[0] && materials[0].HasProperty("_EmissionColor"))
-                materials[0].SetColor("_EmissionColor", new Color(.22f,.133f,.061f) * Mathf.Clamp01(glow));
-            if (lanternSurface)
-                lanternSurface.SetColor(lanternEmissionId, Color.white * (Mathf.Clamp01(glow) * 2.8f + charge * (2.6f + .55f * Mathf.Sin(Time.time * 15f))));
+            if (hasLantern && lanternSurface && lanternSurface.HasProperty(LampPower))
+            {
+                // Independent of point-light shadows and Standard's optional emission keyword.
+                float heat = Mathf.Sqrt(Mathf.Clamp(glow, 0f, 1.8f));
+                materials[0].SetFloat(LampPower, heat);
+                lanternSurface.SetFloat(LampPower, heat);
+                lanternSurface.SetVector(Chamber, lamp.transform.position);
+                lanternSurface.SetVector(ChamberUp, anchor.up);
+                lanternSurface.SetFloat(Charge, charge);
+            }
         }
 
         private static void Fade(ref float value, ref float speed, float target, float dt)
@@ -266,7 +278,8 @@ namespace LastLight
             string pipelineName = pipeline ? pipeline.GetType().Name : "";
             string shaderName = pipelineName.Contains("HDRender") ? "HDRP/Lit"
                 : pipelineName.Contains("Universal") ? "Universal Render Pipeline/Lit" : "Standard";
-            var shader = Shader.Find(shaderName);
+            var lanternShader = index == 0 && lanternGlass ? Resources.Load<Shader>("LastLightHandLantern") : null;
+            var shader = lanternShader && lanternShader.isSupported ? lanternShader : Shader.Find(shaderName);
             if (shader)
             {
                 var material = materials[index] = new Material(shader);
@@ -289,26 +302,22 @@ namespace LastLight
                         material.EnableKeyword("_EMISSION");
                     }
                 }
-                // A little reflected light keeps the metalwork visible in the unlit forest.
-                if (index == 0 && material.HasProperty("_EmissionMap"))
-                {
-                    material.SetTexture("_EmissionMap", texture);
-                    material.SetColor("_EmissionColor", Color.black);
-                    material.EnableKeyword("_EMISSION");
-                }
                 if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", index == 0 ? 0.35f : 0.15f);
                 if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", index == 0 ? 0.35f : 0.15f);
                 if (index == 0 && lanternGlass)
                 {
+                    lanternSurface = new Material(material) { name = "Held lantern glass" };
                     var emission = Resources.Load<Texture2D>(resource + "/glass-emission");
-                    if (emission)
+                    if (shader == lanternShader)
                     {
-                        lanternSurface = new Material(material) { name = "Held lantern glass" };
-                        bool hdrp = pipelineName.Contains("HDRender");
-                        lanternEmissionId = Shader.PropertyToID(hdrp ? "_EmissiveColor" : "_EmissionColor");
-                        lanternSurface.SetTexture(hdrp ? "_EmissiveColorMap" : "_EmissionMap", emission);
-                        lanternSurface.SetColor(lanternEmissionId, Color.black);
-                        lanternSurface.EnableKeyword(hdrp ? "_EMISSIVE_COLOR_MAP" : "_EMISSION");
+                        lanternSurface.SetFloat("_Glass", 1f);
+                        if (emission) lanternSurface.SetTexture("_TintMap", emission);
+                    }
+                    else
+                    {
+                        lanternSurface.color = new Color(1f,.72f,.27f);
+                        lanternSurface.EnableKeyword("_EMISSION");
+                        lanternSurface.SetColor("_EmissionColor", new Color(2.7f,1.45f,.32f));
                     }
                 }
                 foreach (Renderer mesh in meshes)

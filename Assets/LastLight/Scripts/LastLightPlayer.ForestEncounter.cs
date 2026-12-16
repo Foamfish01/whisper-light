@@ -58,7 +58,6 @@ namespace LastLight
                 cache.SetGuard(forestGuard);
                 forestCache = cache;
                 InstallForestWard(terrain, site.transform, towerCenter);
-                InstallForestTower(terrain);
                 return;
             }
         }

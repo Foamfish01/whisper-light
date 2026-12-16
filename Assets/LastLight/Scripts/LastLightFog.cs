@@ -12,6 +12,21 @@ namespace LastLight
         private readonly Vector4[] patrolVolumes = new Vector4[4];
         private readonly float[] patrolStrengths = new float[4];
 
+        private readonly Plane[] frustum = new Plane[6];
+        private readonly Vector4[] visibleVolumes = new Vector4[9];
+        private readonly float[] visibleStrengths = new float[9];
+        private int volumeCount;
+
+        private void IncludeMist(Vector4 region, float strength)
+        {
+            if (strength <= .001f || region.w < .1f) return;
+            // The air shader integrates only inside this ellipsoid. Keep a conservative AABB per eye.
+            Vector3 size = new Vector3(2.20f, 1.02f, 2.20f) * region.w + Vector3.one * .1f;
+            if (!GeometryUtility.TestPlanesAABB(frustum, new Bounds(region, size))) return;
+            visibleVolumes[volumeCount] = region;
+            visibleStrengths[volumeCount++] = strength;
+        }
+
         internal void Initialize(LastLightPlayer owner)
         {
             player = owner;
@@ -51,8 +66,9 @@ namespace LastLight
             mistRegions[2] = player.ForestTowerMistVolume;
             mistRegions[3] = player.LakeMistVolume;
             material.SetVectorArray("_MistRegions", mistRegions);
-            material.SetVector("_MistStrengths", new Vector4(player.GuardMistStrength, player.WardMistStrength,
-                player.ForestTowerMistStrength, player.LakeMistStrength));
+            var strengths = new Vector4(player.GuardMistStrength, player.WardMistStrength,
+                player.ForestTowerMistStrength, player.LakeMistStrength);
+            material.SetVector("_MistStrengths", strengths);
             material.SetVector("_MainLantern", player.MainLantern);
             material.SetVector("_OffhandLantern", player.OffhandLantern);
             material.SetVector("_LanternGlow", player.LanternGlow);
@@ -69,8 +85,21 @@ namespace LastLight
             material.SetFloat("_AnglerMistStrength", player.AnglerMistStrength);
             material.SetVector("_AnglerLure", player.AnglerLure);
             player.GetPatrolVolumes(eye, patrolVolumes, patrolStrengths);
-            material.SetVectorArray("_PatrolVolumes", patrolVolumes);
-            material.SetFloatArray("_PatrolStrengths", patrolStrengths);
+            // Keep the full clearing masks above even when the corresponding fog is out of view.
+            GeometryUtility.CalculateFrustumPlanes(view, frustum);
+            volumeCount = 0;
+            IncludeMist(mistRegions[0], strengths.x);
+            IncludeMist(mistRegions[1], strengths.y);
+            IncludeMist(mistRegions[2], strengths.z * .66f);
+            IncludeMist(mistRegions[3], strengths.w * .54f);
+            IncludeMist(player.AnglerMist, player.AnglerMistStrength * .48f);
+            for (int i = 0; i < patrolVolumes.Length; i++) IncludeMist(patrolVolumes[i], patrolStrengths[i] * .84f);
+            material.SetInt("_VisibleVolumeCount", volumeCount);
+            if (volumeCount != 0)
+            {
+                material.SetVectorArray("_VisibleVolumes", visibleVolumes);
+                material.SetFloatArray("_VisibleStrengths", visibleStrengths);
+            }
             Texture2D clear = player.PatrolClearMap;
             material.SetFloat("_HasPatrolClear", clear ? 1f : 0f);
             if (clear) material.SetTexture("_PatrolClearMap", clear);

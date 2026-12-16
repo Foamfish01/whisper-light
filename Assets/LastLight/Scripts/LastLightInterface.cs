@@ -439,8 +439,13 @@ namespace LastLight
             TickArt();
             TickMoon();
             AdvanceReading();
-            UpdateHud(left, changed);
-            if (player.stereo) UpdateHud(right, changed);
+            // Both eyes track the same commission and radio. Resolve the route only once.
+            var main = player.MainJourney();
+            var guide = main;
+            bool selected = !player.FollowingMain && player.TryPatrolGuide(out guide);
+            if (!selected) guide = main;
+            UpdateHud(left, changed, main.completed, guide, selected);
+            if (player.stereo) UpdateHud(right, changed, main.completed, guide, selected);
             Vector2 pointer = Input.mousePosition;
             bool carry = page == Page.Backpack && heldCount > 0;
             bool useRight = player.stereo && pointer.x >= Screen.width * 0.5f;

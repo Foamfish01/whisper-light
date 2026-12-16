@@ -20,15 +20,14 @@ namespace LastLight
             bool wild=birdOfFire||rock||frost;
             string folder=(wild?"LastLightDusk/":"LastLightGrove/")+key+"/";
             model=Instantiate(Resources.Load<GameObject>(folder+"model"),transform).transform;
-            bool spirit=key=="Drift", bird=key=="Bird";
-            model.localScale*=birdOfFire?.39f:rock?.155f:frost?.00067f:spirit?.61f:bird?.224f:1.28f;
+            bool spirit=key=="Drift";
+            model.localScale*=birdOfFire?.39f:rock?.155f:frost?.00067f:spirit?.61f:1.28f;
             if(rock)model.localPosition=new Vector3(-.03f,.08f,-.11f);
             if(frost){
                 model.localRotation=Quaternion.Euler(0,180,0)*model.localRotation;
                 model.localPosition=new Vector3(0,-.56f,.06f);
             }
             if(spirit)model.localPosition=new Vector3(-.06f,-.75f,.15f);
-            if(bird)model.localRotation=Quaternion.Euler(0,90,0)*model.localRotation;
             var skins=model.GetComponentsInChildren<SkinnedMeshRenderer>();
             if(birdOfFire)anchor=skins[0].bones[1];
             paints=new Material[skins.Length];
@@ -38,7 +37,7 @@ namespace LastLight
                 if(!skin.sharedMaterial.mainTexture)continue;
                 var paint=skin.sharedMaterial;
                 var lightSkin=paints[index++]=new Material(Resources.Load<Shader>("LastLightMoonlit")){mainTexture=paint.mainTexture};
-                lightSkin.SetColor("_Edge",spirit?new Color(.23f,.87f,.7f):bird?new Color(.67f,.42f,.08f):new Color(.17f,.12f,.061f));
+                lightSkin.SetColor("_Edge",spirit?new Color(.23f,.87f,.7f):new Color(.17f,.12f,.061f));
                 if(spirit)lightSkin.SetColor("_Color",new Color(.235f,.45f,.53f));
                 lightSkin.SetFloat("_Aura",spirit?.31f:.03f);
                 lightSkin.SetFloat("_Smooth",spirit?.46f:.23f);

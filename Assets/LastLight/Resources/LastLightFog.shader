@@ -28,8 +28,9 @@ Shader "Hidden/LastLight/Fog"
             float4 _MistStrengths;
             sampler3D _MistNoise;
             sampler2D _TerrainHeights, _BuiltLightMap, _PatrolClearMap;
-            float4 _PatrolVolumes[4];
-            float _PatrolStrengths[4];
+            int _VisibleVolumeCount;
+            float4 _VisibleVolumes[9];
+            float _VisibleStrengths[9];
             float _HasPatrolClear;
             float _HasBuiltLights;
             float4 _TerrainBounds, _TerrainAltitude;
@@ -197,7 +198,7 @@ Shader "Hidden/LastLight/Fog"
                     float elevation = groundElevation(world);
                     float march = next - previous;
                     previous = next;
-                    if (elevation < -1.6 || elevation > 14) continue;
+                    if (elevation <= -1.6 || elevation >= 12.7) continue;
 
                     float grain = mistPattern(world);
                     float density = smoothstep(.30, .79, grain);
@@ -269,18 +270,13 @@ Shader "Hidden/LastLight/Fog"
                     float elevation = groundElevation(surface);
                     float band = 1 - smoothstep(2.3, 8.6, elevation);
                     float reach = smoothstep(3.5, 35, distanceToSurface);
-                    if (band > 0.001)
+                    if (reach > 0 && band > 0.001)
                         air += mixAirAndLamp(surface, band * reach * groundMistRemaining(surface)
                             * lerp(.51, 1.10, smoothstep(.30, .79, mistPattern(surface))), .57);
                 }
-                float4 density = _MistStrengths * float4(1, 1, .66, .54);
                 [loop]
-                for (int zone = 0; zone < 4; zone++)
-                    air += volumeDepth(direction, distanceToSurface, _MistRegions[zone], density[zone]);
-                air += volumeDepth(direction, distanceToSurface, _AnglerMist, _AnglerMistStrength * .48);
-                [loop]
-                for (int patrol = 0; patrol < 4; patrol++)
-                    air += volumeDepth(direction, distanceToSurface, _PatrolVolumes[patrol], _PatrolStrengths[patrol] * .84);
+                for (int zone = 0; zone < _VisibleVolumeCount; zone++)
+                    air += volumeDepth(direction, distanceToSurface, _VisibleVolumes[zone], _VisibleStrengths[zone]);
                 // A moving front leaves the foreground first while the far canopy stays in silhouette.
                 float local=length((_Eye+direction*min(distanceToSurface,19)).xz-_SunNest.xy);
                 float arena=1-.88*_SunNest.z*(1-smoothstep(15,30,local));

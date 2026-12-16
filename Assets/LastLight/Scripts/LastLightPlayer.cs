@@ -107,6 +107,7 @@ namespace LastLight
             RegisterSceneLamps();
             InstallTowerBase();
             InstallForestEncounter();
+            InstallForestTower(Terrain.activeTerrain);
             InstallLakeTower();
             InstallTrailGathering();
             InstallTrailShed();

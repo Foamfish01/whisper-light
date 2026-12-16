@@ -58,10 +58,62 @@ namespace LastLight
             ecologyTerrain.detailObjectDistance = originalDetailRange;
         }
 
+        // Some imports of the lookout scene resolve the entire "Rocks" prefab group at
+        // one transform. Never discard authored transforms or disable physics/LOD groups.
+        // A corrected import with distinct transforms passes through unchanged.
+        private static void SkipOverlappingRockDraws()
+        {
+            var rocks = GameObject.Find("Rocks");
+            if (!rocks || rocks.transform.parent || rocks.transform.childCount < 2) return;
+            var drawn = new Dictionary<(Matrix4x4, Mesh), (LODGroup group, LOD[] levels)>();
+            foreach (var group in rocks.GetComponentsInChildren<LODGroup>())
+            {
+                if (!group.enabled) continue;
+                var levels = group.GetLODs();
+                if (levels.Length == 0 || levels[0].renderers.Length != 1) continue;
+                var first = levels[0].renderers[0];
+                if (!first || !first.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh) continue;
+                var key = (group.transform.localToWorldMatrix, filter.sharedMesh);
+                if (!drawn.TryGetValue(key, out var kept))
+                {
+                    drawn.Add(key, (group, levels));
+                    continue;
+                }
+                if (kept.group.size != group.size || !kept.group.localReferencePoint.Equals(group.localReferencePoint) ||
+                    kept.group.fadeMode != group.fadeMode || kept.group.animateCrossFading != group.animateCrossFading ||
+                    !SameRockLevels(kept.levels, levels)) continue;
+
+                foreach (var level in levels) level.renderers[0].forceRenderingOff = true;
+            }
+        }
+
+        private static bool SameRockLevels(LOD[] a, LOD[] b)
+        {
+            if (a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i].screenRelativeTransitionHeight != b[i].screenRelativeTransitionHeight ||
+                    a[i].fadeTransitionWidth != b[i].fadeTransitionWidth ||
+                    a[i].renderers.Length != 1 || b[i].renderers.Length != 1) return false;
+                Renderer left = a[i].renderers[0], right = b[i].renderers[0];
+                if (!(left is MeshRenderer) || !(right is MeshRenderer) || left == right ||
+                    !left.enabled || !right.enabled || !left.gameObject.activeInHierarchy || left.forceRenderingOff ||
+                    left.HasPropertyBlock() || right.HasPropertyBlock() || left.gameObject.layer != right.gameObject.layer ||
+                    !left.localToWorldMatrix.Equals(right.localToWorldMatrix) || left.lightmapIndex != right.lightmapIndex ||
+                    !left.lightmapScaleOffset.Equals(right.lightmapScaleOffset) || left.shadowCastingMode != right.shadowCastingMode ||
+                    left.receiveShadows != right.receiveShadows || !left.sharedMaterial || left.sharedMaterial != right.sharedMaterial ||
+                    left.sharedMaterial.renderQueue > 2500 || left.sharedMaterials.Length != 1 || right.sharedMaterials.Length != 1 ||
+                    !left.TryGetComponent<MeshFilter>(out var f) || !right.TryGetComponent<MeshFilter>(out var g) ||
+                    !f.sharedMesh || f.sharedMesh != g.sharedMesh) return false;
+            }
+            return true;
+        }
+
         private void InstallForestEcology()
         {
             ecologyTerrain = Terrain.activeTerrain;
             if (!ecologyTerrain) return;
+            SkipOverlappingRockDraws();
             originalTreeRange = ecologyTerrain.treeDistance;
             originalDetailRange = ecologyTerrain.detailObjectDistance;
             rangesBound = true;

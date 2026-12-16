@@ -93,25 +93,54 @@ namespace LastLight
             return points;
         }
 
-        private void OnEnable() => targets.Add(this);
-        private void OnDisable() => targets.Remove(this);
-
-        internal static bool HasNearby(LastLightPlayer player)
+        // The eye cameras share the head-distance test. Their frusta and projections stay separate.
+        private static readonly List<LastLightInteractionHalo> nearby = new List<LastLightInteractionHalo>(32);
+        private static int proximityFrame = -1;
+        private static LastLightPlayer observer;
+        private void OnEnable() { targets.Add(this); proximityFrame = -1; }
+        private void OnDisable()
         {
-            foreach (var halo in targets)
-                if (halo && halo.target && (player.head.position - halo.transform.position).sqrMagnitude <= ShowDistance * ShowDistance &&
-                    halo.target.HaloColor.a > 0f)
-                    return true;
-            return false;
+            targets.Remove(this);
+            proximityFrame = -1;
+            if (targets.Count == 0) { nearby.Clear(); observer = null; }
         }
 
-        internal static void DrawNearby(Camera view, LastLightPlayer player, int width, int height)
+        internal static bool CollectVisible(Camera view, LastLightPlayer player, Plane[] planes,
+            List<LastLightInteractionHalo> visibleTargets)
         {
-            foreach (var halo in targets)
-                if (halo) halo.Draw(view, player, width, height);
+            if (proximityFrame != Time.frameCount || observer != player)
+            {
+                observer = player;
+                proximityFrame = Time.frameCount;
+                nearby.Clear();
+                Vector3 eye = player.head.position;
+                foreach (var halo in targets)
+                {
+                    if (!halo || !halo.target || (eye - halo.transform.position).sqrMagnitude > ShowDistance * ShowDistance) continue;
+                    if (halo.fade > .001f || halo.target.HaloColor.a > 0f) nearby.Add(halo);
+                }
+            }
+
+            visibleTargets.Clear();
+            if (nearby.Count == 0) return false;
+            GeometryUtility.CalculateFrustumPlanes(view, planes);
+            foreach (var halo in nearby)
+            {
+                foreach (var part in halo.parts)
+                {
+                    if (!part.renderer || !part.renderer.enabled || !part.renderer.gameObject.activeInHierarchy) continue;
+                    // Leave a margin for the outer glow when the mesh crosses the edge of the image.
+                    var bounds = part.renderer.bounds;
+                    bounds.Expand(.2f + .14f * Vector3.Distance(bounds.center, view.transform.position));
+                    if (!GeometryUtility.TestPlanesAABB(planes, bounds)) continue;
+                    visibleTargets.Add(halo);
+                    break;
+                }
+            }
+            return visibleTargets.Count > 0;
         }
 
-        private void Draw(Camera view, LastLightPlayer player, int width, int height)
+        internal void Draw(Camera view, LastLightPlayer player, int width, int height)
         {
             if (!target || !target.isActiveAndEnabled) return;
             Vector3 delta = player.head.position - transform.position;

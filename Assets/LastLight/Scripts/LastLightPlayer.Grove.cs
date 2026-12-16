@@ -159,7 +159,6 @@ namespace LastLight
         private void TickGrove()
         {
             if(!forestEcology || !patrolTerrain || paused || Time.timeScale<=0)return;
-            TickVisitors();
             float now=Time.time;
             if(nextGroveReveal>0 && now>=nextGroveReveal){nextGroveReveal=0;RebuildPatrolClear();}
             if(now<nextGroveScan)return;
@@ -191,7 +190,6 @@ namespace LastLight
             FindDew(viewer,cell);
             drawGrove=dewNearby;
             foreach(var unit in driftPool)if(unit && unit.gameObject.activeSelf && (unit.Home-viewer).sqrMagnitude<19*19)drawGrove=true;
-            VisitWildlife(viewer);
         }
 
         internal void FreeGrove(LastLightDrift unit)

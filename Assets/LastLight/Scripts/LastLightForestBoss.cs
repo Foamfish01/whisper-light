@@ -109,7 +109,7 @@ namespace LastLight
 
         private void Update()
         {
-            if (Defeated || !player.ForestChallengeOpen || Time.deltaTime <= 0f) return;
+            if (Defeated || Time.deltaTime <= 0f) return;
             float now = Time.time;
             Vector3 target = player.EncounterTarget;
             Vector3 toward = Vector3.ProjectOnPlane(target - transform.position, Vector3.up);
@@ -323,7 +323,8 @@ namespace LastLight
 
         private void ReceiveHit(LastLightStrike strike)
         {
-            if (Defeated || !player.ForestChallengeOpen) return;
+            if (Defeated) return;
+            engaged = true;
             LastLightPlayer attacker = strike.attacker;
             float side = Vector3.Dot(transform.forward,
                 Vector3.ProjectOnPlane(attacker.transform.position - transform.position, Vector3.up).normalized);
