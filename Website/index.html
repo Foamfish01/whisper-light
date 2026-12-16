@@ -14,8 +14,10 @@
 <link rel="icon" href="media/lantern.webp" type="image/webp">
 <link rel="preload" as="image" href="media/night.webp" fetchpriority="high">
 <link rel="preload" as="font" href="media/brush.ttf" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css">
-<script src="valley.js" defer></script>
+<link rel="stylesheet" href="style.css?v=field">
+<link rel="stylesheet" href="field.css">
+<script src="valley.js?v=field" defer></script>
+<script src="field.js" defer></script>
 </head>
 <body>
 <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -30,7 +32,7 @@
 </svg>
 <header>
   <a class="brand" href="#home" aria-label="掬月归山首页"><img src="media/lantern.webp" alt="" width="46" height="46">掬月归山</a>
-  <nav aria-label="页内导航"><a href="#home" aria-current="location">首页</a><a href="#lantern">玩法</a><a href="#trails">远行</a><a href="#gallery">留影</a><a href="#dawn">终章</a><a href="#get">下载</a></nav>
+  <nav aria-label="页内导航"><a href="#home" aria-current="location">首页</a><a href="#lantern">玩法</a><a href="#trails">手札</a><a href="#codex">图鉴</a><a href="#gallery">留影</a><a href="#dawn">终章</a><a href="#get">下载</a></nav>
   <div class="tools">
     <button class="sound" type="button" aria-pressed="false" aria-label="播放原声《月下归山》" title="播放原声《月下归山》"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="audio-label">原声</span></button>
     <a class="source" href="https://github.com/Foamfish01/whisper-light" target="_blank" rel="noopener">GitHub <svg><use href="#out"/></svg></a>
@@ -47,7 +49,7 @@
     <p>接下十五份委托，<br>沿路点灯，驱散山雾。</p>
     <div class="choices">
       <a href="#get" class="gold"><svg><use href="#download"/></svg>下载游戏</a>
-      <button id="watch"><span><svg><use href="#play"/></svg></span>观看序章</button>
+      <button id="feature"><span><svg><use href="#play"/></svg></span>观看影片</button>
     </div>
   </div>
 
@@ -64,6 +66,7 @@
     <h2>提灯入雾</h2>
     <p>雾灵守在林路的物资箱旁。提灯靠近，雾里会露出它的身影。蓄光，瞄准，松手放出灯矢。</p>
     <p>先修断桥，还是去听林子里的灯钟？每完成一份委托，就有人能循着灯火回家。击败守卫，雾后的山路便会显在舆图上。</p>
+    <button id="watch"><svg><use href="#play"/></svg> 重温游戏序章</button>
     <div class="keys" role="group" aria-label="选择操作方式">
       <button aria-pressed="true" data-mode="vr">体感 VR</button>
       <button aria-pressed="false" data-mode="pad">手柄</button>
@@ -104,7 +107,7 @@
     </div>
     <div class="field">
       <figure class="field-image">
-        <img loading="lazy" src="media/patrol-0.webp" width="1120" height="630" alt="鹿角树屋">
+        <img loading="lazy" src="media/patrol-0.webp?v=night" width="1120" height="630" alt="鹿角树屋">
         <figcaption><span>远行一</span><span>归途有灯</span></figcaption>
         <div class="compass-rose" aria-hidden="true"><svg viewBox="0 0 90 90"><circle cx="45" cy="45" r="35" stroke-dasharray="1 4"/><circle cx="45" cy="45" r="30"/><path d="M45 1l5 38 38 6-38 6-5 38-5-38-38-6 38-6Z"/><path fill="currentColor" d="M45 1v44l5-6ZM88 45H45l5 6ZM45 89V45l-5 6ZM2 45h43l-5-6Z"/></svg></div>
       </figure>
@@ -114,8 +117,54 @@
         <button aria-pressed="false"><svg><use href="#spark"/></svg>落星回廊</button>
       </div>
       <div class="entry" aria-live="polite"><p></p><span></span></div>
+      <div class="trailLinks"><button id="visitBook">查阅守卫图鉴 <svg><use href="#arrow"/></svg></button><button id="seeFight"><svg><use href="#play"/></svg> 查看实战</button></div>
     </div>
   </div>
+</section>
+<section id="codex" aria-labelledby="codexTitle">
+ <div class="bookwrap">
+  <div class="booktop">
+   <h2 id="codexTitle">山谷图鉴</h2>
+   <label class="lookup"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="findPage" type="search" placeholder="搜名字、地点或材料" aria-label="在全部图鉴中搜索" maxlength="48"></label>
+  </div>
+  <div class="btypes" role="group" aria-label="图鉴类别">
+   <button data-type="0" aria-pressed="true">怪物</button><button data-type="1" aria-pressed="false">建筑</button><button data-type="2" aria-pressed="false">材料</button><button data-type="3" aria-pressed="false">数据查询</button>
+  </div>
+  <div id="leafView">
+   <div class="plate">
+    <div class="illum"><img id="subject" loading="lazy" alt="" width="1440" height="810">
+     <button id="sceneJump"><svg><use href="#play"/></svg><span></span></button>
+    </div>
+    <article aria-live="polite">
+     <div id="origin"></div><h3 id="species"></h3>
+     <div class="leafline"><svg><use href="#spark"/></svg></div>
+     <p id="tale"></p><p id="yield"></p>
+     <button id="pair"><span></span><svg><use href="#arrow"/></svg></button>
+    </article>
+   </div>
+   <div class="folio">
+    <button aria-label="图鉴上一页" id="backPage"><svg><use href="#arrow"/></svg></button>
+    <div id="leaves" role="group" aria-label="选择图鉴条目"></div>
+    <button aria-label="图鉴下一页" id="nextPage"><svg><use href="#arrow"/></svg></button>
+   </div>
+  </div>
+  <div id="noLeaf" hidden>没有找到对应条目。<button>清空搜索</button></div>
+  <div id="ledger" hidden>
+   <div class="tally">
+    <h3>灯火工坊</h3>
+    <p>选定制作数量，合计所需材料。</p>
+    <div id="recipes"></div>
+    <div class="sum"><output id="cost" aria-live="polite"></output><button id="zero">清零</button></div>
+   </div>
+   <div class="datagrid">
+    <div class="booktop"><h3 id="tableTitle">据点宝箱</h3>
+     <select id="sheet" aria-label="选择数据表"><option>据点宝箱</option><option>光能恢复</option><option>图页价格</option><option>属性升级</option></select>
+    </div>
+    <table aria-labelledby="tableTitle"><thead></thead><tbody></tbody></table>
+    <p id="remarks"></p>
+   </div>
+  </div>
+ </div>
 </section>
 <section id="gallery">
   <div class="gallery-heading">
@@ -161,6 +210,17 @@
 </section>
 </main>
 <footer><a class="brand" href="#home"><img alt="" src="media/lantern.webp" width="36" height="36">掬月归山</a><a href="https://github.com/Foamfish01/whisper-light/blob/main/Docs/游戏说明书.md">玩家手册</a><a href="https://github.com/Foamfish01/whisper-light/tree/main/Hardware">体感设备</a><a href="https://github.com/Foamfish01/whisper-light">项目源码</a><a href="https://github.com/Foamfish01/whisper-light/blob/main/THIRD_PARTY_NOTICES.md">素材鸣谢</a></footer>
+<dialog id="theater" aria-labelledby="filmTitle">
+ <button class="close" aria-label="关闭影片"><svg><use href="#cross"/></svg></button>
+ <div class="projector">
+  <div class="movieHead"><h2 id="filmTitle">巡灯篇</h2><span>穿林版　·　02:20</span>
+   <a href="https://github.com/Foamfish01/whisper-light/releases/download/v1.1.0/JuYueGuiShan-Patrol-Flight-1080p60.mp4">下载 1080p60 <svg><use href="#download"/></svg></a>
+  </div>
+  <video controls playsinline preload="none" poster="media/flight-poster.webp" aria-label="掬月归山游戏实拍，含中文字幕"></video>
+  <p id="filmError" hidden>暂时无法播放，请下载上方高清版。</p>
+  <div id="reels" aria-label="影片章节" role="group"></div>
+ </div>
+</dialog>
 <dialog id="cinema" aria-label="无名信序章">
   <button class="close" aria-label="关闭序章"><svg><use href="#cross"/></svg></button>
   <div id="frames"></div><p id="subtitles" aria-live="polite"></p>

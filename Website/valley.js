@@ -346,7 +346,7 @@ function visitSite(index,initial=false){
     siteImg.onload=()=>{
       if(!reduce.matches)siteImg.animate([{opacity:.34,transform:'scale(1.036)'},{opacity:1,transform:'scale(1)'}],{duration:550,easing:'ease-out'});
     };
-    siteImg.src='media/patrol-'+siteIndex+'.webp';
+    siteImg.src='media/patrol-'+siteIndex+'.webp?v=night';
     if(!reduce.matches)$('.compass-rose svg').animate([{transform:'rotate(-70deg)'},{transform:'rotate(0deg)'}],{duration:650,easing:'ease-out'});
   }
 }
