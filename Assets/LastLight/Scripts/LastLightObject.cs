@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace LastLight
 {
-    public enum ObjectKind { Wood, Stone, Camp, Bridge, Tower, Bed, Storage, GuardedSupplies, ForestWard, ForestTowerBeacon, ForestTowerSideLamp, LakeTowerBeacon, HarvestWood, HarvestStone, TrailSupply, ShedReserve, PierRepair, AnglerReward, BuiltLamp, PatrolChest, PatrolBrazier, PatrolRadio, RelayLens, HavenSeat, HavenCache, HavenFire, WayBeacon, Wick, WindowPost, WindowClock, WindowChime, HavenLetter, WatchDesk }
+    public enum ObjectKind { Wood, Stone, Camp, Bridge, Tower, Bed, Storage, GuardedSupplies, ForestWard, ForestTowerBeacon, ForestTowerSideLamp, LakeTowerBeacon, HarvestWood, HarvestStone, TrailSupply, ShedReserve, PierRepair, AnglerReward, BuiltLamp, PatrolChest, PatrolBrazier, PatrolRadio, RelayLens, HavenSeat, HavenCache, HavenFire, WayBeacon, Wick, WindowPost, WindowClock, WindowChime, HavenLetter, WatchDesk, Recovery }
 
     public sealed class LastLightObject : MonoBehaviour
     {
@@ -25,7 +25,7 @@ namespace LastLight
 
         private void Start()
         {
-            if (kind == ObjectKind.Storage || kind == ObjectKind.PatrolChest || kind == ObjectKind.GuardedSupplies ||
+            if (kind == ObjectKind.Recovery || kind == ObjectKind.Storage || kind == ObjectKind.PatrolChest || kind == ObjectKind.GuardedSupplies ||
                 kind == ObjectKind.ShedReserve || kind == ObjectKind.HavenCache)
                 LastLightChest.Attach(this);
             if (kind != ObjectKind.ForestTowerBeacon && kind != ObjectKind.LakeTowerBeacon && kind != ObjectKind.AnglerReward)
@@ -43,6 +43,7 @@ namespace LastLight
                 switch (kind)
                 {
                     case ObjectKind.Bed: return new Color(.37f, .76f, 1f, .85f);
+                    case ObjectKind.Recovery: return new Color(.69f,.91f,1f,.95f);
                     case ObjectKind.Storage: return new Color(1f, .68f, .26f, .84f);
                     case ObjectKind.GuardedSupplies:
                         return guard && guard.Defeated ? new Color(1f, .68f, .26f, .9f) : new Color(.71f, .40f, .93f, .87f);
@@ -86,6 +87,8 @@ namespace LastLight
             if (completed) return false;
             switch (kind)
             {
+                case ObjectKind.Recovery:
+                    return player.RecoverLostPack(this);
                 case ObjectKind.BuiltLamp:
                     return player.RecoverBuiltLight(this);
                 case ObjectKind.PatrolChest:

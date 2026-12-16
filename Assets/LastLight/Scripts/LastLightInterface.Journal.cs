@@ -15,7 +15,7 @@ namespace LastLight
 
         private void BuildJournal(Display d)
         {
-            var panel=Window(d,Page.Journal,"任务簿",674,486);
+            var panel=Window(d,Page.Journal,"巡灯任务簿",674,486);
             var j=d.journal;
             Action(panel,"返回",Top,257,-37,92,30,CloseJournal);
             for(int i=0;i<j.rows.Length;i++)

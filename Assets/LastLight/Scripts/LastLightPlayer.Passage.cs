@@ -99,7 +99,9 @@ namespace LastLight
                 Health=0;
                 lightScars=Mathf.Min(MaxScars,lightScars+1);
                 LightEnergy=Mathf.Min(LightEnergy,LightCapacity);
+                LeaveRecovery();
                 RequestProgressSave();
+                SaveProgress();
             }
             if(!fallen) LastLightSfx.Play("prism_ember",.43f,0);
         }
@@ -136,7 +138,7 @@ namespace LastLight
             InPassage=false;
             if (returningToLight)
             {
-                SetProgressNotice("灯芯受损   ·   光能上限 "+LightCapacity);
+                SetProgressNotice(lostPacks.Count>0 ? "遗物留在骷髅标记处" : "灯芯受损   ·   光能上限 "+LightCapacity);
                 LastLightSfx.Play("glade_note2",.31f,0);
             }
             returningToLight=false;

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace LastLight
 {
     // The firebird follows a fixed arena instead of chasing the player through the tower.
-    internal sealed class LastLightSunbird : MonoBehaviour
+    internal sealed partial class LastLightSunbird : MonoBehaviour
     {
         internal const float Vitality=1380f;
         internal const string Title="烬天 · 火凤凰";
@@ -35,6 +35,7 @@ namespace LastLight
             shape.localScale=Vector3.one*4.65f;
             rig=shape.gameObject.AddComponent<LastLightCanopyRig>();
             rig.Load("Dawn");
+            BindPlumage();
             core=gameObject.AddComponent<SphereCollider>();core.radius=1.65f;
             gameObject.AddComponent<LastLightActionTarget>().Hit+=Receive;
             ring=new LastLightGroundRing(transform,terrain,"金乌火纹"){Lift=.23f};
@@ -47,7 +48,8 @@ namespace LastLight
         {
             if(player.Daybreak)return;
             Fighting=false;Health=Vitality;turn=chain=attack=0;absent=elapsed=0;
-            hurtAt=-10;bank=0;core.enabled=false;
+            hurtAt=-10;bank=orbit=tuck=fan=sweep=bow=0;glide=Vector3.zero;core.enabled=false;
+            shape.localRotation=Quaternion.identity;
             transform.position=Nest+Vector3.up*6.4f;
             Enter(Flight.Circle);
             fire.intensity=2.3f;rig.Signal(0,0,0,0);
@@ -105,10 +107,13 @@ namespace LastLight
             if(state==Flight.Ascend)
             {
                 float u=Mathf.Clamp01(t/3.8f);
-                transform.position=Vector3.Lerp(finish,Nest+Vector3.up*20,u*u);
-                shape.localRotation=Quaternion.Euler(-35*u,0,0);
+                elapsed+=dt;
+                float arc=Mathf.Sin(u*Mathf.PI);
+                transform.position=Vector3.Lerp(finish,Nest+Vector3.up*20,u*u)
+                    +new Vector3(Mathf.Sin(u*6.28f),-.45f,Mathf.Cos(u*6.28f))*arc*2.4f;
+                shape.localRotation=Quaternion.Slerp(shape.localRotation,Quaternion.Euler(-38*u,0,arc*23),1-Mathf.Exp(-6*dt));
                 fire.intensity=5f*Mathf.Sin(u*Mathf.PI);
-                rig.Pose(0,0,dt*(1.17f+u));rig.Signal(0,1,0,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.23f,1f,u)));
+                AnimateFlight(dt,.75f+u*1.18f,0,arc,arc,-6*arc);rig.Signal(0,1,0,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.23f,1f,u)));
                 if(u>=1){fire.enabled=false;gameObject.SetActive(false);}
                 return;
             }
@@ -124,12 +129,19 @@ namespace LastLight
             }
             elapsed+=dt;
             Vector3 aim=transform.position;
-            float heat=0;
+            float heat=0,fold=0,spread=0,tilt=0,speed=1,nod=0;
+            var poseState=state;
+            bank=0;
             if(state==Flight.Circle)
             {
-                float a=elapsed*(Fighting?.87f:.47f);
+                orbit+=dt*(Fighting?.87f:.47f);
+                float a=orbit;
                 aim=Nest+new Vector3(Mathf.Sin(a)*3.65f,(Fighting?4.6f:7.8f)+.75f*Mathf.Sin(a*2),Mathf.Cos(a)*3.15f);
-                bank=19f*Mathf.Cos(a);
+                bank=16f*Mathf.Cos(a)+5f*Mathf.Sin(2*a);
+                float lift=1-Mathf.SmoothStep(0,1,t/.84f);
+                tilt=-18*lift-5*Mathf.Cos(a*2);
+                spread=.48f*lift;
+                speed=.93f+lift*.47f;
                 if(Fighting && absent<=0 && t>(turn==0?2.5f:2.65f-Phase*.34f)){
                     attack=turn++%Phase;chain=attack==2?2:0;Arm(here);
                 }
@@ -138,7 +150,13 @@ namespace LastLight
             {
                 float cue=attack==2?.98f:1.86f-Phase*.14f;
                 heat=Mathf.Clamp01(t/cue);
-                aim=windup+Vector3.up*(heat*1.36f);
+                float rise=Mathf.SmoothStep(0,1,heat);
+                aim=windup+Vector3.up*(rise*(attack==2?.75f:1.52f))-transform.forward*(rise*.65f);
+                spread=Mathf.Sin(heat*Mathf.PI)*.95f;
+                fold=attack==0?rise*.52f:0;
+                tilt=-19*spread+6*rise;
+                speed=1.16f+.48f*spread;
+                nod=13*rise;
                 ring.Show(attack==1?Nest:mark,attack==0?2.75f:attack==1?1.4f:2.3f,Color.Lerp(Amber,Color.red,heat),.055f+.067f*heat);
                 if(t>=cue){
                     windup=transform.position;Enter(Flight.Strike);
@@ -152,11 +170,29 @@ namespace LastLight
                 float reach=attack==1?1.4f+15f*u:attack==0?2.75f:2.3f;
                 Vector3 centre=attack==1?Nest:mark;
                 if(attack==0){
-                    aim=Vector3.Lerp(windup,mark+Vector3.up*1.8f,Mathf.SmoothStep(0,1,u));
+                    float dive=Mathf.SmoothStep(0,1,u);
+                    float arc=Mathf.Sin(u*Mathf.PI);
+                    aim=Vector3.Lerp(windup,mark+Vector3.up*1.8f,dive);
+                    aim+=transform.right*(arc*.68f)+Vector3.up*(arc*.38f);
+                    fold=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.46f,.86f,u));
+                    spread=1-fold;
+                    tilt=34*arc-17*spread;
+                    bank=12*arc;
+                    speed=.48f+spread*.94f;
                     float near=1f-Mathf.SmoothStep(0,1,Vector3.ProjectOnPlane(aim-here,Vector3.up).magnitude/3.5f);
                     aim.y=Mathf.Max(aim.y,here.y+1.7f+3.15f*near);
                 }
-                else aim=windup-Vector3.up*u*.85f;
+                else
+                {
+                    float pulse=Mathf.Sin(u*Mathf.PI);
+                    float wave=attack==1?Mathf.Sin(u*6.28f):pulse;
+                    aim=windup-Vector3.up*(Mathf.SmoothStep(0,1,u)*.85f+wave*.39f)
+                        +transform.right*(attack==2?pulse*(chain%2==0?.43f:-.43f):0);
+                    spread=attack==1?pulse:.55f*wave;
+                    tilt=attack==1?wave*11:pulse*23;
+                    bank=attack==2?(chain%2==0?12:-12)*pulse:0;
+                    speed=attack==2?1.5f:.86f;nod=11*pulse;
+                }
                 heat=1f;
                 ring.Show(centre,reach,Amber,.14f);
                 Vector3 groundAt=LastLightPlayer.ForestGround(Terrain.activeTerrain,here);
@@ -180,16 +216,26 @@ namespace LastLight
             }
             else
             {
-                aim=rest+Vector3.up*(1.53f+Mathf.Sin(t*3)*.18f);
+                float landing=Mathf.Exp(-t*2.65f);
+                aim=rest+Vector3.up*(1.53f+Mathf.Sin(t*3)*.13f+.4f*landing*Mathf.Cos(t*6));
+                spread=landing;fold=.42f*(1-landing);
+                tilt=14+5*Mathf.Sin(t*3)-27*landing;
+                nod=9*(1-landing);speed=.39f+landing*.78f;
                 if(t>3.95f-Phase*.36f)Enter(Flight.Circle);
             }
-            Vector3 forward=Vector3.ProjectOnPlane((Fighting?here:aim)-transform.position,Vector3.up);
+            Vector3 facing=poseState==Flight.Circle ? new Vector3(Mathf.Cos(orbit),0,-Mathf.Sin(orbit)) :
+                (poseState==Flight.Charge||poseState==Flight.Strike) && attack!=1 ? mark-transform.position : here-transform.position;
+            Vector3 forward=Vector3.ProjectOnPlane(facing,Vector3.up);
             if(forward.sqrMagnitude>.05f)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(forward),dt*142f);
-            transform.position=state==Flight.Strike?aim:Vector3.MoveTowards(transform.position,aim,dt*8.8f);
-            float tilt=state==Flight.Strike&&attack==0?27:state==Flight.Charge?-16:0;
-            shape.localRotation=Quaternion.Slerp(shape.localRotation,Quaternion.Euler(tilt,0,state==Flight.Circle?bank:0),1-Mathf.Exp(-7*dt));
+            if (poseState==Flight.Strike) { transform.position=aim; glide=Vector3.zero; }
+            else transform.position=Vector3.SmoothDamp(transform.position,aim,ref glide,
+                poseState==Flight.Charge?.11f:.24f,10.8f,dt);
+            float flinch=Mathf.Clamp01(1-(Time.time-hurtAt)*5);
+            tilt-=flinch*8;
+            bank+=flinch*5;
+            shape.localRotation=Quaternion.Slerp(shape.localRotation,Quaternion.Euler(tilt,0,bank),1-Mathf.Exp(-7*dt));
             fire.intensity=2.4f+heat*2f+.26f*Mathf.Sin(elapsed*5f);
-            rig.Pose(0,0,dt*(Vulnerable?.45f:1f+heat*.6f));
+            AnimateFlight(dt,speed,fold,spread,bank/18,nod-9*flinch);
             rig.Signal(heat,Vulnerable?.7f:0,.61f*Mathf.Clamp01(1-(Time.time-hurtAt)*6f),0);
         }
         internal void Paint(LastLightPrism fx)

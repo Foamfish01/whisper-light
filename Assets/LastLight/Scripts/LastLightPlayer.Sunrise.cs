@@ -42,7 +42,7 @@ namespace LastLight
         }
         private bool litSky;
         private static float DawnCurve(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
-        private bool FinaleReady=>BothTowersLit && restedAfterTowers && PaidCommissions==jobPaid.Length;
+        private bool FinaleReady=>PaidCommissions==jobPaid.Length;
         private void SummonSunbird()
         {
             if(sunbird || !patrolTerrain || Daybreak || !FinaleReady)return;

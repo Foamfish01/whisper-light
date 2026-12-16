@@ -9,3 +9,4 @@
 *.c text eol=lf
 *.shader text eol=lf
 *.asset -text
+*.pdf binary

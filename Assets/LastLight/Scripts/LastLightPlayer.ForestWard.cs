@@ -152,53 +152,10 @@ namespace LastLight
             if (towerLit) return ("灯塔已点亮", "探索雾谷", null, null);
             if (!forestCache) return ("已从营地出发", objective, null, null);
 
-            bool forestLit = forestTowerBeacon && forestTowerBeacon.completed;
-            bool lakeLit = lakeBeacon && lakeBeacon.completed;
-            if (forestLit && lakeLit)
-            {
-                if (!restedAfterTowers)
-                {
-                    bool upstairs = (transform.position - ClearAreaCenter).sqrMagnitude < 100f;
-                    return ("两座废塔已点亮", upstairs ? "与床互动休整" : "返回初始瞭望塔",
-                        upstairs && towerBedMarker ? towerBedMarker : respawnPoint, upstairs ? "床边" : "初始瞭望塔");
-                }
-                if(Daybreak)return ("长夜已尽","重访山谷",null,null);
-                if(!FinaleReady)return RemainingCommissions();
-                return ("万灯齐明",Dueling?(sunbird.Vulnerable?"露心 · 蓄光反击":sunbird.Intent+" · 留意火纹"):"前往初始塔西北坡",
-                        sunbird ? sunbird.transform : respawnPoint,"烬天 · 火凤凰");
-            }
-
-            float lakeDistance = lakeGuard ? (transform.position - lakeGuard.transform.position).sqrMagnitude : float.PositiveInfinity;
-            if (!lakeLit && (forestLit || lakeDistance < 28f * 28f))
-            {
-                string completed = forestLit ? "林间废塔已点亮" : "已到湖岸";
-                if (lakeGuard && lakeGuard.Defeated)
-                    return ("已击败沉钟守卫", "对准湖岸塔身点灯",
-                        lakeBeacon ? lakeBeacon.transform : lakeGuard.transform, "湖岸废塔");
-                if (lakeDistance < 14f * 14f)
-                    return (completed, lakeGuard.Vulnerable ? "趁守卫露出破绽攻击" : "借石墙避钟波",
-                        lakeGuard.transform, "沉钟守卫");
-                return (completed, "前往湖岸废塔",
-                    lakeGuard ? lakeGuard.transform : lakeBeacon ? lakeBeacon.transform : null, "湖岸废塔");
-            }
-
-            if (forestWard && forestWard.completed)
-            {
-                if (forestBoss && forestBoss.Defeated)
-                    return ("已击败缠灯兽", "对准林间塔身点灯",
-                        forestTowerBeacon ? forestTowerBeacon.transform : forestWard.transform, "林间废塔");
-                return ("林路结界已解除", "去林间废塔找缠灯兽",
-                    forestBoss ? forestBoss.transform : forestWard.transform, "林间废塔");
-            }
-            if (forestCache.completed && forestWard)
-                return ("已取得辉光碎片", "沿林路持灯点火盆", forestWard.transform, "结界火盆");
-            if (forestGuard && forestGuard.Defeated)
-                return ("已击败林路雾灵", "打开林路物资箱", forestCache.transform, "林路物资箱");
-
-            string previous = lakeLit ? "湖岸废塔已点亮" : "在瞭望塔醒来";
-            if (forestGuard && (transform.position - forestCache.transform.position).sqrMagnitude < 12f * 12f)
-                return (previous, "击败箱旁雾灵", forestGuard.transform, "林路雾灵");
-            return (previous, "沿林路找物资箱", forestCache.transform, "林路物资箱");
+            if (Daybreak) return ("长夜已尽", "重访山谷", null, null);
+            if (!FinaleReady) return RemainingCommissions();
+            return ("巡灯委托已结清", Dueling ? (sunbird.Vulnerable ? "露心 · 蓄光反击" : sunbird.Intent+" · 留意火纹")
+                : "到初始塔西北坡迎战凤凰", sunbird ? sunbird.transform : respawnPoint, "烬天 · 火凤凰");
         }
     }
 }

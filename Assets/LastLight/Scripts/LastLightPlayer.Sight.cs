@@ -93,6 +93,7 @@ namespace LastLight
                 case ObjectKind.HarvestStone: titleText=node.label;detail="石料 ×2  ·  锤  "+node.HarvestStage+"/2";break;
                 case ObjectKind.Wood: titleText="木料";detail="拾取 ×2";break;
                 case ObjectKind.Stone: titleText="石料";detail="拾取 ×2";break;
+                case ObjectKind.Recovery: detail=RecoveryHint(node);break;
                 case ObjectKind.PatrolChest:
                     var site=FindPatrol(node);
                     if(site==null)return default;

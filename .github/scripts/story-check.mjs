@@ -35,8 +35,11 @@ const album = js.match(/const album=\[([\s\S]+?)\];/)[1];
 for(const [,key] of album.matchAll(/\['([^']+)',/g)){
   for(const prefix of ['', 'thumb-']) assert.ok(imagesOnSite.has(prefix+key+'.webp'),prefix+key);
 }
-const tasks=Number(instructions.match(/主线和\s*(\d+)\s*项委托/)[1]);
+const tasks=Number(instructions.match(/任务簿里的\s*(\d+)\s*项委托/)[1]);
 for(const doc of ['README.md','Docs/游戏说明书.md']) assert.match(read(doc),new RegExp(tasks+' *项委托'),doc);
+assert.ok(html.includes('/releases/download/v'+version+'/JuYueGuiShan-'+version+'-Windows-x64.zip'));
+for(const s of [html, js, instructions, read('README.md'), read('Docs/游戏说明书.md')])
+  assert.doesNotMatch(s,/点亮两座废塔|两塔都点亮后|请把山下两座塔|两座废塔重燃/);
 const num='零一二三四五六七八九';
 if(tasks>=10 && tasks<100) {
   const count=(tasks<20?'':num[Math.floor(tasks/10)])+'十'+(tasks%10?num[tasks%10]:'');

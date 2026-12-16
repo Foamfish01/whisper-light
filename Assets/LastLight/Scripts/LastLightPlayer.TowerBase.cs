@@ -9,8 +9,6 @@ namespace LastLight
         private Material crateMaterial;
         private LastLightInventory towerStorage;
         private Transform towerBedMarker;
-        private bool restedAfterTowers;
-        private bool BothTowersLit => forestTowerBeacon && forestTowerBeacon.completed && lakeBeacon && lakeBeacon.completed;
         private float nextDamageAt;
 
         private void InstallTowerBase()
@@ -116,12 +114,6 @@ namespace LastLight
             boundLight = null;
             ResetWindowEvening();
             RestAtBed();
-            if (BothTowersLit && !restedAfterTowers)
-            {
-                restedAfterTowers=true;
-                TrackMainJourney();
-                if(FinaleReady)SummonSunbird();
-            }
             RefreshGathering();
             SaveProgress(true);
         }

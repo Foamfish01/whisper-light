@@ -8,7 +8,8 @@ namespace LastLight
 {
     public sealed partial class LastLightPlayer
     {
-        private const int ProgressVersion = 3;
+        private const int MaxSaveBytes = 4 * 1024 * 1024;
+        private const int ProgressVersion = 4;
         internal const int ProgressSlots = 5;
         private const string BedCheckpoint = "lookout.bed";
         private const string WispId = "forest.wisp";
@@ -24,7 +25,6 @@ namespace LastLight
         private const string PierId = "lake.pier";
         private const string AnglerId = "lake.angler";
         private const string AnglerRewardId = "lake.angler-reward";
-        private const string TowerRestId = "lookout.rest-after-towers";
 
         [Serializable]
         private sealed class ProgressFile
@@ -47,6 +47,7 @@ namespace LastLight
             public LastLightInventory.Slot[] storage;
             public WorldState[] world;
             public BuiltLightState[] lights;
+            public LostPack[] recoveries;
         }
 
         [Serializable]
@@ -190,8 +191,9 @@ namespace LastLight
             RestoreWorld(world);
             RestoreGrove(data.grove);
             RestoreBuiltLights(data.lights);
+            RestoreRecoveries(data.recoveries);
             RestoreBinding(data.haven);
-            Daybreak=data.daybreak && restedAfterTowers;
+            Daybreak=data.daybreak && FinaleReady;
             RestoreAtlas(data);
             if (data.commission > 0) trackedJob = CanQueue(data.commission-1) ? data.commission-1 : -1;
             followMain = data.mainRoute;
@@ -222,11 +224,11 @@ namespace LastLight
             world = null;
             try
             {
-                if (new FileInfo(file).Length > 128 * 1024) return ReadResult.Invalid;
+                if (new FileInfo(file).Length > MaxSaveBytes) return ReadResult.Invalid;
                 data = JsonUtility.FromJson<ProgressFile>(File.ReadAllText(file));
                 if (data == null) return ReadResult.Invalid;
                 if (data.version > ProgressVersion) return ReadResult.Future;
-                if (!ValidGrove(data.grove) || data.version < 1 || data.checkpoint != BedCheckpoint ||
+                if (!ValidRecoveries(data.recoveries) || !ValidGrove(data.grove) || data.version < 1 || data.checkpoint != BedCheckpoint ||
                     data.selected < 0 || data.selected >= LastLightInventory.HotbarSize ||
                     !LastLightInventory.ValidSlots(data.pack, LastLightInventory.SlotCount) ||
                     !LastLightInventory.ValidSlots(data.storage, StorageSize) || data.world == null || !ValidBuiltLights(data.lights))
@@ -272,7 +274,6 @@ namespace LastLight
             if (lakeBeacon && world.ContainsKey(LakeTowerId)) IgniteLakeTower(true);
             if (trailSupply && world.ContainsKey(SupplyLampId)) IgniteTrailSupply(true);
             if (pierDeck && world.ContainsKey(PierId)) RestoreShorePier();
-            restedAfterTowers = BothTowersLit && world.ContainsKey(TowerRestId);
             foreach(var s in posts) s.visited=s.bed && world.ContainsKey(s.id);
             RestorePatrolProgress(world);
             RestoreWindowPost(world);
@@ -308,7 +309,6 @@ namespace LastLight
             Record(LakeTowerId, lakeBeacon && lakeBeacon.completed);
             Record(SupplyLampId, trailSupply && trailSupply.completed);
             Record(PierId, pierDeck && pierDeck.activeSelf);
-            Record(TowerRestId, restedAfterTowers);
             Record(AnglerId, shoreAngler && shoreAngler.Defeated);
             Record(AnglerRewardId, shoreAngler && shoreAngler.RewardClaimed);
             foreach(var s in posts)Record(s.id,s.visited);
@@ -340,6 +340,7 @@ namespace LastLight
                 lightScars = lightScars,
                 daybreak=Daybreak,heartRank=ranks[0],lightRank=ranks[1],strideRank=ranks[2],
                 world = world.ToArray(),
+                recoveries = lostPacks.ToArray(),
                 lights = CaptureBuiltLights()
             };
         }
@@ -365,6 +366,7 @@ namespace LastLight
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(progressPath));
                 byte[] data = Encoding.UTF8.GetBytes(JsonUtility.ToJson(CaptureProgress()));
+                if (data.Length > MaxSaveBytes) throw new IOException("Save size limit reached");
                 using (var stream = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     stream.Write(data, 0, data.Length);

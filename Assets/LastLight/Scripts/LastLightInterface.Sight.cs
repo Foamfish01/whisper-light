@@ -105,6 +105,10 @@ namespace LastLight
             float center=player.stereo
                 ? -d.Compass.Root.anchoredPosition.y+(compassVisible ? 111f : 47f)
                 : (compassVisible ? 110f : 49f);
+            // The recovery row is independent of quest tracking. Its bottom edge also
+            // reserves space when the task compass has been switched off.
+            if (d.Compass.ReadingTop>0)
+                center=Mathf.Max(center,d.Compass.ReadingTop+s.Root.sizeDelta.y*.5f+6f);
             s.Root.anchoredPosition=Vector2.down*(center-5*(1-readingOpacity));
             if(s.LastTitle!=visibleReading.Name || s.LastKind!=visibleReading.Icon)
             {

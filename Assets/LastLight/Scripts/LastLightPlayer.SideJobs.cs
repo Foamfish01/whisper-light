@@ -13,9 +13,6 @@ namespace LastLight
         private int trackedJob = -1;
         private bool followMain;
         internal bool FollowingMain => followMain || trackedJob < 0;
-        internal bool HasDeskLetter => !radioRegistered && patrolRadio && WindowAvailable && !windowSolved &&
-            forestGuard && !forestGuard.Defeated && !BothTowersLit &&
-            (transform.position-ClearAreaCenter).sqrMagnitude<64f;
         private LastLightObject patrolRadio;
 
         private void InstallPatrolRadio()
@@ -100,8 +97,7 @@ namespace LastLight
             if (!radioRegistered)
             {
                 radioRegistered = true;
-                if (!CanTrack(trackedJob)) trackedJob = WindowAvailable ? WindowJob : 0;
-                followMain = false;
+                if (!CanTrack(trackedJob)) { trackedJob = -1; followMain = true; }
                 ui.FollowJourney();
                 LastLightSfx.Play("ui_click", .46f);
                 RequestProgressSave();
@@ -150,12 +146,12 @@ namespace LastLight
 
         private (string completed,string destination,Transform target,string landmark) RemainingCommissions()
         {
-            string progress=$"山谷委托  {PaidCommissions}/{jobPaid.Length}";
+            string progress=$"主线 · 巡灯  {PaidCommissions}/{jobPaid.Length}";
             if(patrolRadio && (!radioRegistered || ReadyJob()>=0))
                 return (progress,radioRegistered?"到巡灯电台领奖":"到巡灯电台登记",NearbyRadio(),"巡灯电台");
-            foreach(int job in WindowJobOrder)
+            foreach (int job in WindowJobOrder)
                 if(GuideFor(job,out var next))
-                    return (progress,next.destination,next.target,next.landmark);
+                    return (progress, next.destination, next.target, next.landmark);
             return (progress,"查看任务簿",patrolRadio?NearbyRadio():null,"巡灯电台");
         }
 
@@ -185,7 +181,7 @@ namespace LastLight
         internal int JournalSelection => FollowingMain ? 0 : Array.IndexOf(WindowJobOrder,trackedJob)+1;
         internal string JournalTitle(int row)
         {
-            if(row==0) return "主线";
+            if(row==0) return Daybreak ? "长夜已尽" : FinaleReady ? "终章 · 烬天" : $"巡灯主线   {PaidCommissions}/{jobPaid.Length}  ·  自动指引";
             int id=WindowJobOrder[row-1];
             return JobNames[id]+(jobPaid[id]?"  ·  已结":radioRegistered && CanQueue(id) && JobReady(id)?"  ·  待领":"");
         }

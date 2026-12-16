@@ -22,7 +22,9 @@ namespace LastLight
 
         private sealed class CompassDisplay
         {
-            internal RectTransform Root, LabelPlate;
+            internal RectTransform Root, LabelPlate, Recoveries;
+            internal float ReadingTop;
+            internal readonly System.Collections.Generic.List<Text> Skulls = new System.Collections.Generic.List<Text>();
             internal Text Marker, Caption, Flank;
             internal LastLightEngraving Enemy;
             internal Image Lantern;
@@ -37,6 +39,7 @@ namespace LastLight
             var c = new CompassDisplay();
             c.Root = Rect(parent, "Mission compass", Top, 0, -12, CompassWidth, 59);
             c.Root.pivot = Top;
+            c.Recoveries = Rect(parent,"Recovery bearings",Top,0,0,CompassWidth,24);
             var face = Plate(c.Root, "Compass ribbon", Top, 0, -24, CompassWidth, 22,
                 new Color32(14, 25, 31, 212));
             Frame(face.transform, meterFrame, WindowBorder, 1.3f);
@@ -70,6 +73,57 @@ namespace LastLight
             return c;
         }
 
+
+        private void UpdateRecoveries(CompassDisplay c)
+        {
+            int count = player.RecoveryCount;
+            c.ReadingTop=0;
+            c.Recoveries.gameObject.SetActive(count>0 && !player.SeeingDawn);
+            if (count==0 || player.SeeingDawn) return;
+            // Remain visible below the boss bar and when the optional task ribbon is hidden.
+            bool ribbon = compassVisible && !player.Dueling;
+            float y = player.Dueling ? (player.stereo ? -128f : -98f) : c.Root.anchoredPosition.y - (ribbon ? 84f : 17f);
+            c.Recoveries.anchoredPosition = new Vector2(0,y);
+            Vector3 forward = player.view.transform.forward;
+            if (forward.x*forward.x+forward.z*forward.z>.0001f) compassHeading = Bearing(forward);
+            while (c.Skulls.Count < count)
+            {
+                var label=Label(c.Recoveries,"",Center,0,0,84,22,13,Paper);
+                var skull=Etch(label.transform,LastLightEngraving.Form.Skull,AtlasKind.Mark,
+                    Center,-20,0,19,19,new Color32(215,245,255,255));
+                foreach (var g in new Graphic[]{label,skull})
+                {
+                    var outline=g.gameObject.AddComponent<Outline>();
+                    outline.effectColor=new Color32(6,18,27,247);
+                    outline.effectDistance=new Vector2(1.15f,-1.15f);
+                }
+                c.Skulls.Add(label);
+            }
+            for (int i=0;i<c.Skulls.Count;i++)
+            {
+                var label=c.Skulls[i];
+                label.gameObject.SetActive(i<count);
+                if (i>=count) continue;
+                Vector3 offset=player.RecoveryAt(count-1-i)-player.transform.position;
+                float delta=offset.x*offset.x+offset.z*offset.z<.16f?0:Mathf.DeltaAngle(compassHeading,Bearing(offset));
+                float x=Mathf.Clamp(CompassX(delta)+20,-CompassWidth*.5f+35,CompassWidth*.5f-43);
+                // Stagger bearings on the same side, with the newest chest closest to the ribbon.
+                float row=0;
+                for (int j=0;j<i;j++)
+                {
+                    if (!c.Skulls[j].gameObject.activeSelf) continue;
+                    Vector2 other=c.Skulls[j].rectTransform.anchoredPosition;
+                    if (Mathf.Abs(other.x-x)<70) row=Mathf.Min(row,other.y-21);
+                }
+                // Keep a clear view of the reticle even after repeated falls in one direction.
+                // Additional coincident markers reappear as the player turns or collects a chest.
+                if (row < -42f) { label.gameObject.SetActive(false); continue; }
+                c.ReadingTop=Mathf.Max(c.ReadingTop,-y-row+16);
+                label.rectTransform.anchoredPosition=new Vector2(x,row);
+                label.text="       "+(delta < -CompassHalfArc ? "◀" : "")+Mathf.RoundToInt(offset.magnitude)+"m"+
+                    (delta > CompassHalfArc ? "▶" : "");
+            }
+        }
 
         private void UpdateCompass(CompassDisplay c, Transform target, string landmark)
         {

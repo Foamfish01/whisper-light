@@ -12,10 +12,10 @@ namespace LastLight
         {
             "从前，站在瞭望塔上，能看见一路灯火通到湖边。",
             "那晚，浓雾从湖面漫上来。\n先是渡口，接着是林子，路灯一盏盏灭了。",
-            "林间的塔被缠灯兽占了。\n湖岸塔下，沉钟守卫挡住了去路。",
+            "渡口等着补给，驿站断了火。\n山里的人把求援声送进了电台。",
             "整条山路，只剩瞭望塔的灯还亮着。",
             "你在塔屋醒来。桌上放着一盏提灯，\n灯下压着一封没有落款的信。",
-            "「请把山下两座塔的灯点起来。\n雾散了，我们就能回家了。」"
+            "「电台里有十五份委托。\n请沿路点起灯，带大家走出雾。」"
         };
         private static readonly float[] StoryHolds = { 3.25f, 6.7f, 4.45f, 3.45f, 4.65f, 5.5f };
         private static readonly string[] StorySounds = { "Moonfall", "Fireflies", "Watchfire", "EmptyTower", "Unfold", "WaterLetter" };

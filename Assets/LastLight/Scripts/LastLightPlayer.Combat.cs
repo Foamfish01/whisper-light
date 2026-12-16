@@ -73,8 +73,7 @@ namespace LastLight
         {
             float weight = Mathf.InverseLerp(6f, 34f, amount);
             hurtPulse = Mathf.Max(hurtPulse, Mathf.Lerp(.54f, .98f, weight));
-            LastLightSfx.Play("hurt", Mathf.Lerp(.64f, .94f, weight), .11f);
-            if (weight > .45f) LastLightSfx.Play("hurt_body", .30f, .09f);
+            LastLightSfx.Play("wick_crack", Mathf.Lerp(.58f, .88f, weight), .025f);
             Shake(Mathf.Lerp(.52f, .95f, weight));
             combatAudioUntil = Time.unscaledTime + 3.0f;
         }

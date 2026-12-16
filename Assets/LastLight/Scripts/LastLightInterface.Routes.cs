@@ -90,7 +90,8 @@ namespace LastLight
             else if(i==2 && WorkshopRows==2)
             {
                 bool mended=player.MendLight(routeSource);
-                menuStatus=mended ? "灯芯已补好   ·   光能上限 "+player.LightCapacity : "需要辉光 1";
+                menuStatus=mended ? "灯芯已补好   ·   光能上限 "+player.LightCapacity :
+                    player.Inventory.Offhand==Supply.GlowShard ? "请把副手辉光移入背包" : "需要辉光 1";
                 if(mended && WorkshopRows<2)focus=0;
                 RefreshMenu();
                 return;

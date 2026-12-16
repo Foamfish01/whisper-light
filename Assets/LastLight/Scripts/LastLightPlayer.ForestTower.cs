@@ -185,7 +185,7 @@ namespace LastLight
 
             if (!forestBoss.Defeated || forestTowerBeacon.completed) return false;
             IgniteForestTower();
-            Notify("习得引光 · 对准远处灯具或敌人，按 F / 手柄 RT");
+            Notify("习得引光 · 对准远处灯具或敌人，按 F / 手柄 A");
             return true;
         }
 

@@ -7,7 +7,7 @@ namespace LastLight
     [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class LastLightEngraving : MaskableGraphic
     {
-        internal enum Form { Symbol, Pin, Filigree, Wash, Compass, Gem, Reticle, Bearing, Beacon, Focus }
+        internal enum Form { Symbol, Pin, Filigree, Wash, Compass, Gem, Reticle, Bearing, Beacon, Focus, Skull }
         protected override void Awake() { base.Awake(); useLegacyMeshGeneration=false; }
         private Form form;
         private AtlasKind symbol;
@@ -49,6 +49,17 @@ namespace LastLight
                     Vector2 a=Polar(i*Mathf.PI*2/n,size),b=Polar((i+1)*Mathf.PI*2/n,size);
                     Line(a.x,a.y,b.x,b.y,pen,ink);
                 }
+            }
+            if(form==Form.Skull)
+            {
+                // Cut-out eye sockets and separated teeth remain legible at small sizes.
+                for (int i=0;i<16;i++)
+                    Tri(P(0,2),P(0,2)+Polar(i*Mathf.PI/8,7.4f),P(0,2)+Polar((i+1)*Mathf.PI/8,7.4f),tint);
+                Line(-5,-4,5,-4,3,tint);
+                for (int i=-1;i<=1;i++) Line(i*2.8f,-5,i*2.8f,-8.5f,2,tint);
+                Gem(-3,1,2.7f,2.6f,dark);Gem(3,1,2.7f,2.6f,dark);
+                Tri(P(0,-1),P(1.3f,-3.6f),P(-1.3f,-3.6f),dark);
+                return;
             }
             if(form==Form.Wash)
             {

@@ -133,6 +133,30 @@ namespace LastLight
             return true;
         }
 
+        // Preserve the exact slot if it is free, including the offhand. Otherwise merge
+        // into stacks and ordinary slots. Always leave any excess in the world chest.
+        internal int RecoverSlot(ref Slot saved, int index)
+        {
+            if (saved.Count == 0 || Unlimited) return 0;
+            int before = saved.Count;
+            int limit = Limit(saved.Item);
+            if (slots[index].Item == Supply.Empty)
+            {
+                slots[index] = saved;
+                saved = default;
+            }
+            else
+            {
+                int left = Fill(saved.Item, saved.Item, before, limit, 0, OffhandIndex);
+                left = Fill(saved.Item, Supply.Empty, left, limit, HotbarSize, OffhandIndex);
+                left = Fill(saved.Item, Supply.Empty, left, limit, 0, HotbarSize);
+                if (left == 0) saved = default;
+                else saved.Count = left;
+            }
+            if (saved.Count != before) Version++;
+            return before - saved.Count;
+        }
+
         private int Fill(Supply item, Supply match, int count, int limit, int start, int end)
         {
             for (int index = start; index < end && count > 0; index++)

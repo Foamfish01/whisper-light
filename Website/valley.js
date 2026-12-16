@@ -115,16 +115,16 @@ for (const b of all('.keys button')) b.onclick=()=>{
 const album=[
  ['wick','渡光灯','路边的冷光渐渐转暖。靠近灯火，等光能蓄满再进雾。'],
  ['stars','塔上星河','从瞭望塔望出去，山路隐在雾里。沿途点起的灯，远远就能看见。'],
- ['tower','醒来之处','床边可以歇息，厨房的电台里，偶尔有人托你捎一封信。'],
+ ['tower','醒来之处','床边可以歇息，厨房电台接收山谷各地的委托。选一封，顺着罗盘出发。'],
  ['well','拾萤井','循着漂浮的萤火走到井旁，等提灯一点点蓄满。'],
  ['bell','林中旧门','藤蔓缠住了石拱，门下的灯还亮着。沿着它往前，就是另一处归火。'],
  ['chest','林路遗物','击败守卫，开箱收好辉光。再采些木料和石料，回工坊做一盏能留在路边的灯。'],
  ['ember','缠灯兽','看到地面的橙色光圈，赶快躲开扑击。打败缠灯兽，点亮塔顶的灯，就能学会引光。'],
  ['atlas','山谷舆图','清过雾的地方自动入图。想看更远，就在脚下这片山林买一页图。'],
- ['blaze','烬天 · 火凤凰','西北坡的火光冲过树梢。等凤凰俯冲落地，侧身躲过火纹，回身瞄准胸前。'],
+ ['blaze','烬天 · 火凤凰','西北坡的火光冲过树梢。它收翼俯冲时，侧身躲过火纹。等它低飞露出心口，回身蓄光。'],
  ['outpost','林海孤塔','散在山谷里的六座瞭望塔，是远行时落脚的地方。登上木梯就能找到床和电台。'],
  ['lodge','林间歇脚处','山路远，先把火生起来。回程时，还能沿着灯火传送。'],
- ['growth','守灯人','把辉光留给自己，或拿去添一盏路灯。生命、光能与耐力，都可以逐级提升。'],
+ ['growth','守灯人','辉光能提升生命、光能与耐力。倒下后，循着骷髅找回遗物，再花一枚辉光补好一层灯芯。'],
  ['embers','星河流转','最后一战落幕，金色的余烬穿过松梢。山谷里，第一缕霞光正在升起。'],
  ['lane','晴日林道','山雾散尽，白昼长留。回到那条摸黑走过的小路，看看林间的光。'],
  ['twin','双目所见','左右两眼各看见一幅略有差别的画面。戴上配套眼镜，转头望向窗外。']
@@ -198,10 +198,10 @@ all('.sound').forEach(b=>b.onclick=()=>{
 const story=[
  [3250,'从前，站在瞭望塔上，能看见一路灯火通到湖边。'],
  [6700,'那晚，浓雾从湖面漫上来。先是渡口，接着是林子，路灯一盏盏灭了。'],
- [4450,'林间的塔被缠灯兽占了。湖岸塔下，沉钟守卫挡住了去路。'],
+ [4450,'渡口等着补给，驿站断了火。山里的人把求援声送进了电台。'],
  [3450,'整条山路，只剩瞭望塔的灯还亮着。'],
  [4650,'你在塔屋醒来。桌上放着一盏提灯，灯下压着一封没有落款的信。'],
- [5500,'「请把山下两座塔的灯点起来。雾散了，我们就能回家了。」']
+ [5500,'「电台里有十五份委托。请沿路点起灯，带大家走出雾。」']
 ];
 let leaf=0,elapsed=0,stamp=0,running=false,animation=0,wasListening=false,wasPlaying=false;
 // Reader time starts after the picture arrives. On a failed request the letter remains readable.
@@ -281,9 +281,11 @@ async function updateRelease(){
     const release=await response.json();
     const asset=release.assets.find(f=>/windows.*x64.*\.zip$/i.test(f.name)&&f.browser_download_url.startsWith(github+'/releases/download/'));
     if(!asset || !/^v?\d+\.\d+\.\d+$/.test(release.tag_name))return;
+    const [major,minor]=release.tag_name.replace(/^v/,'').split('.').map(Number);
+    if(major<1 || (major===1 && minor<1))return;
     $('.release').href=asset.browser_download_url;
     $('#version').textContent=release.tag_name;
-    if(release.tag_name!=='v1.0.1')$('#packageNote').textContent='官网展示开发版画面。本次下载包含的内容详见版本说明。';
+    if(release.tag_name!=='v1.1.0')$('#packageNote').textContent='本次下载包含的内容详见版本说明。';
     $('#size').textContent=Math.round(asset.size/1048576)+' MiB';
   }catch{/* Keep the checked-in download. */}
 }

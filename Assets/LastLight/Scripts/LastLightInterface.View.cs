@@ -47,9 +47,9 @@ namespace LastLight
             internal CompassDisplay Compass;
             internal AtlasView atlas;
             internal Image Aim, Scrim, GestureLamp;
-            internal Text Completed, Destination, Resources, PauseNotice, Commission, Errand;
-            internal LastLightEngraving MainSign, PostSign;
-            internal RectTransform SideRow, LostEnergy;
+            internal Text Completed, Destination, Resources, PauseNotice, Commission;
+            internal LastLightEngraving MainSign;
+            internal RectTransform LostEnergy;
             internal CanvasGroup HudOpacity;
             internal RawImage Veil;
             internal Image Smaller, Larger, NextSong;
@@ -116,11 +116,10 @@ namespace LastLight
             d.MainSign=Etch(d.Mission,LastLightEngraving.Form.Symbol,AtlasKind.Star,Top,-107,-26,16,16,Gold);
             d.Completed=Label(d.Mission,"",Top,13,-26,200,24,15,Gold,TextAnchor.MiddleLeft);
             d.Destination=Label(d.Mission,"",Top,13,-50,200,26,17,Paper,TextAnchor.MiddleLeft);
-            d.SideRow=Rect(d.Mission,"Commission",Top,0,-96,230,56);
-            FineRule(d.SideRow,0,26,212,Edge);
-            d.PostSign=Etch(d.SideRow,LastLightEngraving.Form.Symbol,AtlasKind.Letter,Center,-107,6,16,16,Turquoise);
-            d.Commission=Label(d.SideRow,"",Center,13,6,200,23,15,Turquoise,TextAnchor.MiddleLeft);
-            d.Errand=Label(d.SideRow,"",Center,13,-17,200,26,16,Paper,TextAnchor.MiddleLeft);
+            d.Commission=Label(d.Mission,"",Top,13,-49,209,23,15,Turquoise,TextAnchor.MiddleLeft);
+            d.Destination.resizeTextForBestFit=true;
+            d.Destination.resizeTextMinSize=12;
+            d.Destination.resizeTextMaxSize=17;
             d.Resources=Label(d.Mission,"",Bottom,0,25,222,22,13,Muted,TextAnchor.MiddleLeft);
 
             d.Compass = BuildCompass(d.Hud);
@@ -174,7 +173,7 @@ namespace LastLight
             for (int i=0; i<d.SenseButtons.Length; i++)
             {
                 int row=i;
-                var button=d.SenseButtons[i]=Action(panel, i==0?"追踪主线":i==4?"返回":"", Top,0,-96-i*52,337,41,()=>Activate(row));
+                var button=d.SenseButtons[i]=Action(panel, i==0?"自动指引":i==4?"返回":"", Top,0,-96-i*52,337,41,()=>Activate(row));
                 d.SenseCaptions[i]=button.GetComponentInChildren<Text>();
             }
             panel = Window(d, Page.Options, "设置", 540, 546);
@@ -533,29 +532,24 @@ namespace LastLight
         private void UpdateHud(Display d, bool changed)
         {
             var main = player.MainJourney();
-            bool hasSide = player.TryPatrolGuide(out var side);
-            bool selected = hasSide && !player.FollowingMain;
-            bool preview = !hasSide && player.HasDeskLetter;
+            bool selected = player.TryPatrolGuide(out var job) && !player.FollowingMain;
             bool pin = player.HasAtlasMark && !DeferPin;
-            d.Completed.text=main.completed;
-            d.Destination.text=main.destination;
-            d.MainSign.color=d.Completed.color=selected || pin ? Muted : Gold;
-            d.Destination.color=selected || pin ? Muted : Paper;
-            d.SideRow.gameObject.SetActive(hasSide || preview);
-            if (hasSide || preview)
-            {
-                d.PostSign.color=d.Commission.color=selected && !pin ? Turquoise : Muted;
-                d.Commission.text=preview ? "塔屋来信" : side.completed;
-                d.Errand.text=preview ? "听听厨房的电台" : side.destination;
-                d.Errand.color=selected && !pin ? Paper : Muted;
-            }
-            var guide=selected ? side : main;
+            var guide = selected ? job : main;
+            d.Completed.text = main.completed;
+            d.Destination.text = guide.destination;
+            d.MainSign.color = d.Completed.color = pin ? Muted : Gold;
+            d.Destination.color = pin ? Muted : Paper;
+            // A selected route is part of the same campaign, never a competing destination.
+            d.Commission.gameObject.SetActive(selected);
+            if (selected) d.Commission.text = job.completed;
+            d.Destination.rectTransform.anchoredPosition = new Vector2(13,selected ? -73 : -50);
             if (page == Page.Pause) d.PoseReadout.text = player.poseStatus;
             if (page == Page.Senses)
             {
                 d.SenseCaptions[2].text = player.stereo ? "切换到单目" : "切换到双目";
                 d.SenseCaptions[3].text = player.PairAction;
             }
+            if(page==Page.Play) UpdateRecoveries(d.Compass);
             if(page==Page.Play && !player.Dueling) UpdateCompass(d.Compass, guide.target, guide.landmark);
             d.LostEnergy.gameObject.SetActive(player.LightCapacity<player.MaxLight);
             d.LostEnergy.anchorMin=Vector2.right*(player.LightCapacity/(float)player.MaxLight);
@@ -579,7 +573,7 @@ namespace LastLight
             d.Energy.GetComponent<Image>().color = Color.Lerp(energyTint, LuminousYellow, player.LanternCharge);
             UpdateMeter(d.Sprint, player.SprintStamina, vertical: true);
             d.Resources.text = player.InputHint ?? player.ProgressNotice ?? player.LampCarryHint ?? string.Empty;
-            d.Mission.sizeDelta=new Vector2(266,(hasSide || preview ? 136 : 77)+(d.Resources.text.Length>0 ? 28 : 0));
+            d.Mission.sizeDelta=new Vector2(266,(selected ? 100 : 77)+(d.Resources.text.Length>0 ? 28 : 0));
             d.PauseNotice.text = player.ProgressNotice ?? string.Empty;
             if (!changed) return;
             for (int index = 0; index < d.Hotbar.Length; index++)
