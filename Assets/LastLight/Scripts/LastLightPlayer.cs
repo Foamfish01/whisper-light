@@ -19,8 +19,8 @@ namespace LastLight
         public bool stereo;
         [SerializeField, Range(0f, 100f)] private float health = 100f;
         [SerializeField, Range(0f, 100f)] private float lightEnergy = 100f;
-        public float Health { get => health; set => health = Mathf.Clamp(value, 0f, 100f); }
-        public float LightEnergy { get => lightEnergy; set => lightEnergy = Mathf.Clamp(value, 0f, LightCapacity); }
+        public float Health { get => DebugMode ? MaxHealth : health; set { if (!DebugMode) health = Mathf.Clamp(value, 0f, MaxHealth); } }
+        public float LightEnergy { get => DebugMode ? MaxLight : Mathf.Min(lightEnergy, LightCapacity); set { if (!DebugMode) lightEnergy = Mathf.Clamp(value, 0f, LightCapacity); } }
         public string poseUrl = "http://127.0.0.1:8765/api/state";
         public string poseStatus = "头姿未启用";
         private CharacterController controller;
@@ -118,6 +118,8 @@ namespace LastLight
             InstallHavens();
             InstallWindowPost();
             InstallValleyLandmarks();
+            InstallWatchfires();
+            InstallPosts();
             valleyMusic = new LastLightValleyMusic(transform);
             if (Terrain.activeTerrain) forestAudio = new LastLightForestAudio(transform, Terrain.activeTerrain);
             PrepareProgress();
@@ -132,6 +134,7 @@ namespace LastLight
 
         private void LateUpdate()
         {
+            AnimateWatchfires();
             Supply main = Inventory.MainHand, offhand = Inventory.Offhand;
             if (main == Supply.Lantern && offhand != Supply.Lantern) heldItem?.ContinuePool(offhandItem);
             if (offhand == Supply.Lantern && main != Supply.Lantern) offhandItem?.ContinuePool(heldItem);
@@ -158,10 +161,11 @@ namespace LastLight
             TickWick(Time.time);
             TickWindowPost();
             TickGrove();
+            TickSun(Time.deltaTime);
             UpdateBoltVisual();
             bool exploring = !paused && !InPassage;
             forestAudio?.Tick(head.position, exploring, CombatRecent, dt);
-            valleyMusic?.Tick(exploring, CombatRecent, ui.Options.Music, dt);
+            valleyMusic?.Tick((exploring || ui.Audition) && !SeeingDawn, exploring && (CombatRecent||Dueling), ui.Options.Music, dt, ui.SongChoice);
             TickValleyLandmarks();
             TickExploration();
             RefreshVisibility();
@@ -246,10 +250,13 @@ namespace LastLight
             MovePlayer(move, jumpPressed, jumpHeld, crouchHeld, sprintHeld, Time.deltaTime);
             if (InPassage) return;
             RefreshForestEcology();
-            if (transform.position.y < (respawnPoint ? respawnPoint.position.y - fallResetDistance : initialPosition.y - 2))
+            float resetY = respawnPoint ? respawnPoint.position.y - fallResetDistance : initialPosition.y - 2;
+            if (transform.position.y < resetY)
             {
-                BeginPassage(true);
-                return;
+                if (!DebugMode && !safeDescent) { BeginPassage(true); return; }
+                // Allow visits to low terrain. Recover below the terrain bounds without a death or a scar.
+                if (!patrolTerrain || transform.position.y < patrolTerrain.transform.position.y - 2f)
+                { Respawn(); return; }
             }
 
             bool triggerInteract = RouteRightTrigger(interactPressed, interactTriggerHeld, Time.unscaledTime);
@@ -469,7 +476,12 @@ namespace LastLight
         internal void SetPaused(bool value, bool blurMenu = true)
         {
             paused = value;
-            if (paused) ClearObservation();
+            if (paused)
+            {
+                ClearObservation();
+                lastFlightTap = float.NegativeInfinity;
+                flightVelocity = Vector3.zero;
+            }
             if (value) CancelLanternCharge();
             if (view && view.TryGetComponent<LastLightMenuBlur>(out var blur)) blur.enabled = value && blurMenu;
             if (rightEye && rightEye.TryGetComponent<LastLightMenuBlur>(out var rightBlur)) rightBlur.enabled = value && blurMenu;
@@ -495,6 +507,8 @@ namespace LastLight
         }
         private void OnDestroy()
         {
+            ReleaseSun();
+            DisposeWatchfires();
             DisposeValleyLandmarks();
             DisposeWindowPost();
             DisposeLanternCombat();

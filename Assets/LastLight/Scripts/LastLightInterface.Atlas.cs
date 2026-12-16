@@ -10,7 +10,7 @@ namespace LastLight
         private const float PaperW=636, PaperH=412, PaperX=-123, PaperY=-14;
         private static readonly string[] Tender={"辉光","木料","石料"};
         private static readonly string[] Legends={"图例 · 全部","图例 · 守卫","图例 · 灯火"};
-        private static readonly string[] Editions={"塔脚","近林","湖岸","三家归火","山谷深处","全境"};
+        private readonly Vector4[] discs=new Vector4[LastLightPlayer.AtlasSheets];
         private static readonly int[] Scales={1,2,5,10,20,50,100,200,500,1000};
         private readonly List<AtlasSite> places=new List<AtlasSite>(96);
         private readonly List<Vector2> plotted=new List<Vector2>(96);
@@ -131,6 +131,7 @@ namespace LastLight
             if(!inkChart || !player.CanChart)return false;
             var sky=player.GetComponent<LastLightAtmosphere>();
             if(!sky)return false;
+            player.FlushAtlasClearings();
             sky.Bind(inkChart);
             var data=player.AtlasTerrain;
             if(data.alphamapTextureCount>0)inkChart.SetTexture("_Cover",data.GetAlphamapTexture(0));
@@ -172,13 +173,13 @@ namespace LastLight
             gamepad=pad;dragChart=false;lastMouse=Input.mousePosition;
             chartCursor=Vector2.zero;legend=0;hoverSite=-1;
             toastEnd=-1; unrollAt=-50;fromRadius=radiusShown=player.SheetRadius(shownLevel);
-            chartCenter=player.Surveyed(player.AtlasHere)?player.AtlasHere:player.AtlasHome;
+            chartCenter=player.AtlasHere;
             span=goalSpan=shownLevel==0?160:Mathf.Clamp(player.SheetRadius(shownLevel)*2.15f,98,230);
             zoomAnchor=Vector2.zero;
             player.AtlasSites(places);
             if(shownLevel<LastLightPlayer.AtlasSheets)
                 for(int k=0;k<3;k++)
-                    if(inventory.Count(LastLightPlayer.SheetCurrency(k),false)>=LastLightPlayer.SheetCost(shownLevel,k))
+                    if(inventory.Unlimited || inventory.Count(LastLightPlayer.SheetCurrency(k),false)>=LastLightPlayer.SheetCost(shownLevel,k))
                     {payWith=k;break;}
             Show(Page.Atlas);
             LastLightSfx.Play("glade_paper",.54f,.035f);
@@ -203,15 +204,15 @@ namespace LastLight
         }
         private void BuyChart()
         {
-            if(page!=Page.Atlas || Time.unscaledTime-unrollAt<1.35f || shownLevel>=LastLightPlayer.AtlasSheets)return;
+            if(player.Daybreak || page!=Page.Atlas || Time.unscaledTime-unrollAt<1.35f || shownLevel>=LastLightPlayer.AtlasSheets)return;
             if(!player.PurchaseSheet(shownLevel,payWith,out var reason))
             {
                 Toast(reason);LastLightSfx.Play("glade_clock",.35f,.025f);return;
             }
-            fromRadius=player.SheetRadius(shownLevel);
+            fromRadius=0;
             shownLevel=player.AtlasLevel;
             unrollAt=Time.unscaledTime;
-            chartCenter=player.AtlasHome;
+            chartCenter=player.AtlasHere;
             chartCursor=zoomAnchor=Vector2.zero;
             goalSpan=Mathf.Min(MaxSpan,player.SheetRadius(shownLevel)*2.37f);
             player.AtlasSites(places);
@@ -227,14 +228,14 @@ namespace LastLight
             foreach(var d in new[]{left,right})
             {
                 var a=d.atlas;
-                a.level.text="图页   "+shownLevel+"  /  "+LastLightPlayer.AtlasSheets;
-                a.heading.text=shownLevel==0?"初始瞭望塔":"初始瞭望塔    /    "+(shownLevel==LastLightPlayer.AtlasSheets?"全境":"半径 "+player.SheetRadius(shownLevel)+" m");
+                a.level.text=player.Daybreak?"长夜已尽":"图页   "+shownLevel+"  /  "+LastLightPlayer.AtlasSheets;
+                a.heading.text=player.Daybreak || shownLevel==LastLightPlayer.AtlasSheets?"全境已绘":"雾散处自显";
                 for(int i=0;i<a.pages.Length;i++)a.pages[i].Style(Form.Gem,AtlasKind.Star,i<shownLevel?Gold:Edge);
-                bool done=shownLevel==LastLightPlayer.AtlasSheets;
+                bool done=player.Daybreak || shownLevel==LastLightPlayer.AtlasSheets;
                 a.shop.gameObject.SetActive(!done);
                 a.key.gameObject.SetActive(done);
                 if(done){a.expansion.text="全境已绘";continue;}
-                a.expansion.text=Editions[shownLevel]+"   ·   "+(shownLevel==5?"全境":player.SheetRadius(shownLevel+1)+" m");
+                a.expansion.text="此地拓图"+"   ·   "+(shownLevel==5?"全境":player.SheetRadius(shownLevel+1)+" m");
                 for(int j=0;j<3;j++)
                 {
                     a.costs[j].text="× "+LastLightPlayer.SheetCost(shownLevel,j);
@@ -242,8 +243,8 @@ namespace LastLight
                 }
                 int owned=inventory.Count(LastLightPlayer.SheetCurrency(payWith),false);
                 int cost=LastLightPlayer.SheetCost(shownLevel,payWith);
-                a.balance.text=Tender[payWith]+"   "+owned+"  /  "+cost;
-                a.balance.color=owned>=cost?Turquoise:Warning;
+                a.balance.text=Tender[payWith]+"   "+(inventory.Unlimited?"∞":owned.ToString())+"  /  "+cost;
+                a.balance.color=inventory.Unlimited || owned>=cost?Turquoise:Warning;
             }
         }
 
@@ -260,7 +261,7 @@ namespace LastLight
         private bool OnPaper(Vector2 v,float pad=0) => Mathf.Abs(v.x)<PaperW*.5f-pad && Mathf.Abs(v.y)<PaperH*.5f-pad;
         private void RecenterChart()
         {
-            chartCenter=shownLevel>0?player.AtlasHere:player.AtlasHome;
+            chartCenter=player.AtlasHere;
             zoomAnchor=chartCursor=Vector2.zero;
             goalSpan=shownLevel==0?160:110;
             LastLightSfx.Play("glade_note0",.23f,.02f);
@@ -329,9 +330,8 @@ namespace LastLight
             if(Input.GetKey(KeyCode.Equals)||Input.GetKey(KeyCode.KeypadPlus))zoom=1;
             if(Input.GetKey(KeyCode.Minus)||Input.GetKey(KeyCode.KeypadMinus))zoom=-1;
             DriveChart(pan,zoom,Mathf.Min(.06f,Time.unscaledDeltaTime));
-            if((click && shownLevel>0) || Input.GetKeyDown(KeyCode.Return))
+            if(click || Input.GetKeyDown(KeyCode.Return))
             {
-                if(shownLevel==0) { BuyChart(); return; }
                 ProjectPlaces();
                 ToggleMark();
             }
@@ -346,7 +346,7 @@ namespace LastLight
             gamepad=true;
             dragChart=false;
             chartCursor=zoomAnchor=Vector2.zero;
-            if (tenderStep!=0 && shownLevel<LastLightPlayer.AtlasSheets)
+            if (!player.Daybreak && tenderStep!=0 && shownLevel<LastLightPlayer.AtlasSheets)
             {
                 SetTender(payWith+tenderStep);
                 LastLightMenuButton.Sound();
@@ -355,7 +355,7 @@ namespace LastLight
             else DriveChart(pan,zoom,Mathf.Min(.06f,dt));
             if (filter) FilterChart(1);
             if (clear) RemoveMark();
-            else if (buy || (confirm && shownLevel==0)) BuyChart();
+            else if (buy) BuyChart();
             else if (confirm) { ProjectPlaces(); ToggleMark(); }
             return true;
         }
@@ -380,7 +380,7 @@ namespace LastLight
                 (MapScreen(player.AtlasMark)-chartCursor).sqrMagnitude<16*16))
             { RemoveMark();return; }
             var point=hoverSite<0?underCursor:places[hoverSite].at;
-            if(!player.Surveyed(point)||(point-player.AtlasHome).sqrMagnitude>radiusShown*radiusShown)
+            if(!player.Surveyed(point,radiusShown))
             { Toast("此处尚未绘入图页");return; }
             string name=hoverSite<0?"灯标":places[hoverSite].name;
             if(player.SetAtlasMark(point,name))
@@ -394,14 +394,14 @@ namespace LastLight
             plotted.Clear();shownPlaces.Clear();
             int previous=hoverSite;hoverSite=-1;
             underCursor=MapWorld(chartCursor);
-            if (shownLevel==0) return;
+            bool takingInk=Time.unscaledTime-unrollAt<1.35f;
             float best=16*16;
             for(int i=0;i<places.Count;i++)
             {
                 var site=places[i];
                 if(legend==1 && site.kind!=AtlasKind.Danger || legend==2 && site.kind!=AtlasKind.Lamp &&
                    site.kind!=AtlasKind.Refuge && site.kind!=AtlasKind.Tower)continue;
-                if((site.at-player.AtlasHome).sqrMagnitude>radiusShown*radiusShown)continue;
+                if(takingInk && !player.Surveyed(site.at,radiusShown))continue;
                 var pos=MapScreen(site.at);
                 if(!OnPaper(pos,19) || (pos.y<-144 && (pos.x>117 || pos.x<-178)) || (pos.x<-248 && pos.y>117))continue;
                 bool hidden=false;
@@ -431,7 +431,14 @@ namespace LastLight
             if(scaleStep!=step && now>nextTick && t>.98f)
             { LastLightSfx.Play("glade_paper",.17f,.1f);nextTick=now+.24f; }
             scaleStep=step;
-            var origin=player.AtlasHome;
+            var origin=player.SheetOrigin(shownLevel);
+            for(int i=1;i<=shownLevel;i++){
+                var center=player.SheetOrigin(i);
+                discs[i-1]=new Vector4(center.x,center.y,i==shownLevel?radiusShown:player.SheetRadius(i),0);
+            }
+            inkChart.SetVectorArray("_Discs",discs);
+            inkChart.SetInt("_DiscCount",shownLevel);
+            inkChart.SetFloat("_Daylight",player.Daybreak?1f:0f);
             inkChart.SetVector("_View",new Vector4(chartCenter.x,chartCenter.y,span,span*PaperH/PaperW));
             inkChart.SetVector("_Page",new Vector4(origin.x,origin.y,radiusShown,1f-t));
             inkChart.SetVector("_Dial",new Vector4(now,Scales[step],0,0));
@@ -441,13 +448,7 @@ namespace LastLight
         }
         private void RenderChart(AtlasView a,float now)
         {
-            bool known=shownLevel>0;
-            a.veil.gameObject.SetActive(!known);
-            if(!known)
-            {
-                a.veil.anchoredPosition=Vector2.ClampMagnitude(MapScreen(player.AtlasHome),110f);
-                a.rose.rectTransform.localScale=Vector3.one*(1+.039f*Mathf.Sin(now*1.6f))*Mathf.Clamp(Mathf.Sqrt(160f/span),.68f,1.4f);
-            }
+            a.veil.gameObject.SetActive(false);
             a.scaleBar.sizeDelta=new Vector2(Scales[scaleStep]*PaperW/span,1.4f);
             if(a.lastStep!=scaleStep){a.lastStep=scaleStep;a.scale.text=Scales[scaleStep]+" m";}
             a.filterText.text=Legends[legend];
@@ -475,24 +476,23 @@ namespace LastLight
             }
             a.arrow.Style(overlap?Form.Bearing:Form.Symbol,AtlasKind.Arrow,Turquoise);
             a.arrow.rectTransform.sizeDelta=Vector2.one*(overlap?44:28);
-            a.arrow.gameObject.SetActive(known && OnPaper(here,overlap?26:16));
+            a.arrow.gameObject.SetActive(OnPaper(here,overlap?26:16));
             a.arrow.rectTransform.anchoredPosition=here;
             if(player.view)a.arrow.rectTransform.localEulerAngles=new Vector3(0,0,-player.view.transform.eulerAngles.y);
-            bool marked=known && player.HasAtlasMark && OnPaper(markerAt,13);
+            bool marked=player.HasAtlasMark && OnPaper(markerAt,13);
             a.marker.gameObject.SetActive(marked);
             if(marked)
             {
                 a.marker.rectTransform.anchoredPosition=markerAt+Vector2.up*(above?(markerAt.y>165?-26:26):0);
                 a.marker.rectTransform.localScale=Vector3.one*(.9f+.06f*Mathf.Sin(now*4));
             }
-            a.reticle.gameObject.SetActive(known && hoverSite<0 && chartCursor==Vector2.zero && (here.sqrMagnitude>225));
+            a.reticle.gameObject.SetActive(hoverSite<0 && chartCursor==Vector2.zero && (here.sqrMagnitude>225));
             bool plottedHere=hoverSite>=0;
             var s=plottedHere?places[hoverSite]:default;
-            bool visible=known && player.Surveyed(underCursor) &&
-                (player.AtlasHome-underCursor).sqrMagnitude<=radiusShown*radiusShown;
+            bool visible=player.Surveyed(underCursor,radiusShown);
             a.siteIcon.Style(Form.Pin,plottedHere?s.kind:AtlasKind.Mark,plottedHere?MarkColor(s):Brass);
-            a.name.text=plottedHere?s.name:!known?"空白图册":visible?"山谷灯标":"未绘之地";
-            a.detail.text=plottedHere?s.detail:!known?"材料三选一":"";
+            a.name.text=plottedHere?s.name:visible?"山谷灯标":"未绘之地";
+            a.detail.text=plottedHere?s.detail:"";
             var where=plottedHere?s.at:underCursor;
             int metres=plottedHere||visible?Mathf.RoundToInt(Vector2.Distance(player.AtlasHere,where)):-1;
             if(metres!=a.lastMetres || metres<0)
@@ -500,12 +500,11 @@ namespace LastLight
                 a.lastMetres=metres;
                 a.distance.text=metres>=0?"距你  "+metres+" m":player.HasAtlasMark?"已标 · "+player.AtlasMarkName:"";
             }
-            a.plotButton.interactable=player.HasAtlasMark || (known && player.Surveyed(chartCenter) &&
-                (chartCenter-player.AtlasHome).sqrMagnitude<=radiusShown*radiusShown);
+            a.plotButton.interactable=player.HasAtlasMark || player.Surveyed(chartCenter,radiusShown);
             a.plotText.text=player.HasAtlasMark?"移除灯标":"标记图心";
             a.buyButton.interactable=now-unrollAt>=1.35f;
-            Emphasize(a.buy,gamepad && !known);
-            Emphasize(a.plot,gamepad && known && a.plotButton.interactable);
+            Emphasize(a.buy,gamepad && !visible);
+            Emphasize(a.plot,gamepad && a.plotButton.interactable);
             a.hint.text=now<toastEnd?atlasToast:"";
         }
     }

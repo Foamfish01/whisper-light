@@ -150,7 +150,7 @@ namespace LastLight
 
         private bool TryStartPlunge()
         {
-            if (plunging || plungeSpent || climbing || controller.isGrounded) return false;
+            if (Flying || plunging || plungeSpent || climbing || controller.isGrounded) return false;
             if (HeightAboveGround() < PlungeMinHeight) return false;
             plunging = true;
             verticalSpeed = -PlungeSpeed;

@@ -65,7 +65,10 @@ namespace LastLight
         private void RefreshFieldProps()
         {
             Vector3 eye = transform.position;
-            foreach (var w in wicks) if(w.node) w.node.beacon.enabled = (w.node.transform.position-eye).sqrMagnitude < 42f*42f;
+            foreach (var w in wicks) if(w.node) {
+                bool near=(w.node.transform.position-eye).sqrMagnitude < 42f*42f;
+                if(w.node.beacon.enabled!=near)w.node.beacon.enabled=near;
+            }
             foreach (var mesh in fieldProps)
             {
                 if (!mesh) continue;

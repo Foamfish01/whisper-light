@@ -21,7 +21,7 @@ namespace LastLight
             strength = player.RechargePulse;
             enabled = strength > .001f;
             if (!enabled) return;
-            amount = player.LightEnergy * .01f;
+            amount = player.LightEnergy / player.MaxLight;
             hue = player.RechargeCool ? new Color(.28f,.85f,1f) : new Color(1f,.77f,.32f);
             phase = Mathf.Repeat(phase + Time.deltaTime * (.67f + player.RechargePerSecond*.052f), 1f);
             SetVerticesDirty();

@@ -20,7 +20,21 @@ namespace LastLight
 
     public sealed partial class LastLightPlayer
     {
-        // The origin is the initial tower, even when the player binds a distant hearth.
+        // Old slots used concentric sheets at home. New purchases keep their own origin.
+        private readonly Vector2[] chartOrigins=new Vector2[AtlasSheets];
+        private readonly Vector4[] atlasHoles=new Vector4[20];
+        private int atlasHoleCount;
+        internal Vector2 SheetOrigin(int level) => level>0?chartOrigins[level-1]:AtlasHere;
+        internal void RefreshAtlasOpenings() => atlasHoleCount=AtlasOpenings(atlasHoles);
+        // Opening the atlas pauses time. Flush a recent kill even before its dissolve finishes.
+        internal void FlushAtlasClearings()
+        {
+            bool dirty=nextGroveReveal>0;
+            nextGroveReveal=0;
+            foreach(var site in patrols)
+                if(site.chest && site.radius>0 && site.Defeated && !site.cleared)dirty=true;
+            if(dirty)RebuildPatrolClear();
+        }
         internal const int AtlasSheets=6;
         private static readonly int[] SheetRadii={0,56,120,220,420,960};
         internal int AtlasLevel { get; private set; }
@@ -37,38 +51,54 @@ namespace LastLight
         internal int SheetRadius(int n)
         {
             if(n<AtlasSheets)return SheetRadii[Mathf.Max(0,n)];
-            var a=AtlasHome-AtlasMin;
-            var b=AtlasMax-AtlasHome;
-            return Mathf.CeilToInt(Vector2.Max(a,b).magnitude)+1;
+            // The sixth sheet must reach the opposite corner even if bought at the map edge.
+            return Mathf.CeilToInt((AtlasMax-AtlasMin).magnitude)+1;
         }
-        internal bool Surveyed(Vector2 point)
+        internal bool Surveyed(Vector2 point,float lastRadius=float.PositiveInfinity)
         {
-            if(AtlasLevel<=0 || !CanChart)return false;
+            if(!CanChart)return false;
             var min=AtlasMin;var max=AtlasMax;
-            float r=SheetRadius(AtlasLevel);
-            return point.x>=min.x && point.y>=min.y && point.x<=max.x && point.y<=max.y &&
-                   (point-AtlasHome).sqrMagnitude<=r*r;
+            if(point.x<min.x || point.y<min.y || point.x>max.x || point.y>max.y)return false;
+            if(Daybreak)return true;
+            for(int i=AtlasLevel;i>=1;i--)
+            {
+                float radius=SheetRadius(i);
+                if(i==AtlasLevel)radius=Mathf.Min(radius,lastRadius);
+                if((point-SheetOrigin(i)).sqrMagnitude<=radius*radius)return true;
+            }
+            if((point-AtlasHome).sqrMagnitude<10*10)return true;
+            var uv=(point-min)/(max-min);
+            if(PatrolClearMap && PatrolClearMap.GetPixelBilinear(uv.x,uv.y).r>.2f ||
+               BuiltLightMap && BuiltLightMap.GetPixelBilinear(uv.x,uv.y).r>.2f)return true;
+            for(int i=0;i<atlasHoleCount;i++){
+                var hole=atlasHoles[i];
+                float u=(point-new Vector2(hole.x,hole.y)).sqrMagnitude/(hole.z*hole.z);
+                if(hole.w*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.28f,1,u)))>.2f)return true;
+            }
+            return false;
         }
         internal static int SheetCost(int level,int currency) => (level+1)*(currency==0?1:2);
         internal static Supply SheetCurrency(int i) => i==0?Supply.GlowShard:i==1?Supply.Wood:Supply.Stone;
         internal bool PurchaseSheet(int expected,int currency,out string error)
         {
             error=null;
-            if(!CanChart || expected!=AtlasLevel || currency<0 || currency>2 || AtlasLevel>=AtlasSheets)
+            if(Daybreak || !CanChart || expected!=AtlasLevel || currency<0 || currency>2 || AtlasLevel>=AtlasSheets)
             { error="图页已更新";return false; }
             if(string.IsNullOrEmpty(progressPath) || progressProtected)
             { error="存档暂不可写";return false; }
             int n=SheetCost(expected,currency);
             var before=Inventory.CaptureSlots();
-            int selection=Inventory.Selected;
+            int selection=Inventory.SavedSelection;
             if(!Inventory.TrySpend(currency==1?n:0,currency==2?n:0,currency==0?n:0))
             { error="随身材料不足";return false; }
+            chartOrigins[expected]=Vector2.Min(AtlasMax,Vector2.Max(AtlasMin,AtlasHere));
             AtlasLevel++;
             if(SaveProgress())
             {
                 if(progressNotice=="保存失败")progressNoticeUntil=0;
                 return true;
             }
+            chartOrigins[expected]=Vector2.zero;
             AtlasLevel=expected;
             Inventory.RestoreSlots(before,selection);
             error="保存失败，已退还材料";
@@ -86,6 +116,12 @@ namespace LastLight
         private void RestoreAtlas(ProgressFile data)
         {
             AtlasLevel=Mathf.Clamp(data.charts,0,AtlasSheets);
+            for(int i=0;i<AtlasLevel;i++){
+                var origin=data.chartOrigins!=null && i<data.chartOrigins.Length?data.chartOrigins[i]:AtlasHome;
+                chartOrigins[i]=CanChart && origin.x>=AtlasMin.x && origin.y>=AtlasMin.y &&
+                    origin.x<=AtlasMax.x && origin.y<=AtlasMax.y?origin:AtlasHome;
+            }
+            RefreshAtlasOpenings();
             HasAtlasMark=!string.IsNullOrEmpty(data.markName) && data.markName.Length<=32 && Surveyed(data.mapMark);
             AtlasMark=HasAtlasMark?data.mapMark:Vector2.zero;
             AtlasMarkName=HasAtlasMark?data.markName:null;
@@ -94,12 +130,16 @@ namespace LastLight
         internal void AtlasSites(List<AtlasSite> list)
         {
             list.Clear();
-            if(!CanChart || AtlasLevel==0)return;
+            if(!CanChart)return;
+            RefreshAtlasOpenings();
             void Add(Vector3 p,AtlasKind kind,string name,string detail,bool lit=false)
             {
                 if(Surveyed(new Vector2(p.x,p.z)))list.Add(new AtlasSite(p,kind,name,detail,lit));
             }
             Add(ClearAreaCenter,AtlasKind.Tower,"初始瞭望塔","塔屋 · 床与储物箱",true);
+            if(sunbird && !Daybreak)list.Add(new AtlasSite(sunbird.Nest,AtlasKind.Danger,LastLightSunbird.Title,"初始塔西北坡",false));
+            foreach(var s in posts)if(s.bed) Add(s.at,AtlasKind.Tower,s.name,
+                s.visited?"已通光路 · 床与电台":"可进驻 · 床与电台",s.visited);
             if(valleyWell)Add(valleyWell.position,AtlasKind.Lamp,"拾萤井","冷光 · 缓慢恢复光能",true);
             if(valleyGate)Add(valleyGate.position,AtlasKind.Refuge,"藤影门","循石灯前往泊光小屋");
             foreach (var site in valleySites) if (site != valleyWell && site != valleyGate)
@@ -120,7 +160,7 @@ namespace LastLight
                 "浅湾游光",shoreAngler.Defeated?"诱灯鱼已退":"诱灯鱼出没",shoreAngler.Defeated);
             if(dewNearby)Add(dewGround,AtlasKind.Star,"林间凝露","提灯靠近 · 每秒恢复 4 光能",true);
             foreach(var unit in driftPool)if(unit && unit.Alive)
-                Add(unit.Home,AtlasKind.Danger,"噬露灵","蓄光驱散 · 辉光 ×1");
+                Add(unit.Home,AtlasKind.Danger,unit.Title,unit.Hint+" · 辉光 ×1");
             foreach(var site in patrols)
             {
                 // Secret unguarded caches are still found on foot.
@@ -129,9 +169,9 @@ namespace LastLight
                 if (site.spirit)
                 {
                     bool warm=site.brazier && site.brazier.completed;
-                    string note=!safe ? site.spirit.Title+" · "+site.spirit.Hint : warm ? "灯火已归 · 可回能" :
+                    string note=!safe ? site.spirit.Title+" · "+site.spirit.Hint : warm ? (site.court!=null?WatchService(site):"灯火已归 · 可回能") :
                         !site.claimed ? "雾已散 · 可取物资" : site.brazier ? DuskStep(site) : "已取物资";
-                    Add(site.center,warm?AtlasKind.Lamp:safe?AtlasKind.Camp:AtlasKind.Danger,site.name,note,safe);
+                    Add(site.center,warm?(site.court!=null?AtlasKind.Refuge:AtlasKind.Lamp):safe?AtlasKind.Camp:AtlasKind.Danger,site.name,note,safe);
                     continue;
                 }
                 string state=site.claimed?"物资已收取":safe?"雾已散 · 可取物资":site.tide?"潮汐水母驻守":
@@ -144,10 +184,18 @@ namespace LastLight
                 var recipe=LampRecipes[(int)light.state.item-(int)Supply.CampfireKit];
                 Add(light.state.position,AtlasKind.Lamp,recipe.label,"自建 · 驱雾 "+recipe.radius.ToString("0")+" m",true);
             }
-            foreach(var w in wicks)if(w.node)Add(w.node.transform.position,AtlasKind.Lamp,"渡光灯",w.node.completed?"暖灯 · 已点亮":"冷灯 · 可借光",w.node.completed);
+            foreach(var w in wicks)if(w.node){
+                string note=w.node.completed?"暖灯 · 已点亮":"冷灯 · 可借光";
+                if(w.wild){
+                    int left=0;
+                    foreach(var node in w.stock)if(node && !node.completed)left+=2;
+                    note=(w.node.completed?"已点亮":"可点亮")+" · "+(w.timber?"木料":"石料")+" ×"+left;
+                }
+                Add(w.node.transform.position,AtlasKind.Lamp,w.node.label,note,w.node.completed);
+            }
         }
 
-        // A top-down projection of the same ground haze, including temporary lamp/bolt openings.
+        // A top-down projection of the same ground haze, only lasting openings are mapped for free.
         internal int AtlasOpenings(Vector4[] openings)
         {
             int count=0;
@@ -158,14 +206,13 @@ namespace LastLight
             }
             Vector3 home=ClearAreaCenter;
             Hole(new Vector4(home.x,home.y,home.z,12f));
-            Hole(GuardMistVolume,GuardMistStrength);
+            Hole(GuardMistVolume,forestGuard && forestGuard.Defeated?0:GuardMistStrength);
             Hole(WardMistVolume,WardMistStrength);
             Hole(ForestTowerMistVolume,ForestTowerMistStrength);
             Hole(LakeMistVolume,LakeMistStrength);
-            Hole(AnglerMist,AnglerMistStrength);
+            Hole(AnglerMist,shoreAngler && shoreAngler.Defeated?0:AnglerMistStrength);
             Hole(TrailLight);Hole(WoodlandLantern);Hole(WoodlandShedGlow);
-            Hole(MainLantern);Hole(OffhandLantern);
-            for(int i=0;i<AfterglowCount;i++)Hole(FogEmbers[i]);
+            // A hand-held light can push the local fog back, but is not a permanent survey.
             return count;
         }
     }

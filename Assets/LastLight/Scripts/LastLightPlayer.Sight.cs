@@ -62,6 +62,8 @@ namespace LastLight
                     }
                     return new LightReading(title,desc,AtlasKind.Danger,hp,max);
                 }
+                if(action.TryGetComponent<LastLightSunbird>(out var flame) && flame.Fighting)
+                    return Enemy(LastLightSunbird.Title,flame.Intent,flame.Health,LastLightSunbird.Vitality);
                 if(action.TryGetComponent<LastLightAngler>(out var u0) && !u0.Defeated)
                     return Enemy("诱灯鱼", "湖岸 · 辉光 ×2", u0.CurrentHealth, u0.FullHealth);
                 if(action.TryGetComponent<LastLightForestBoss>(out var u1) && !u1.Defeated)
@@ -77,7 +79,7 @@ namespace LastLight
                 if(action.TryGetComponent<LastLightDuskGuardian>(out var u6) && !u6.Defeated)
                     return Enemy(u6.Title, u6.Hint, u6.CurrentHealth, u6.FullHealth);
                 if(action.TryGetComponent<LastLightDrift>(out var drift) && drift.Alive)
-                    return new LightReading("噬露灵","辉光 ×1  ·  雾散后凝露",AtlasKind.Danger,drift.Health,LastLightDrift.Life);
+                    return new LightReading(drift.Title,drift.Hint+" · 辉光 ×1",AtlasKind.Danger,drift.Health,drift.Life);
             }
             var node=surface.GetComponentInParent<LastLightObject>();
             if(!node)return default;
@@ -87,8 +89,8 @@ namespace LastLight
             string detail=null;
             switch(node.kind)
             {
-                case ObjectKind.HarvestWood: titleText="风折木";detail="木料 ×2  ·  斧  "+node.HarvestStage+"/2";break;
-                case ObjectKind.HarvestStone: titleText="松动岩块";detail="石料 ×2  ·  锤  "+node.HarvestStage+"/2";break;
+                case ObjectKind.HarvestWood: titleText=node.label;detail="木料 ×2  ·  斧  "+node.HarvestStage+"/2";break;
+                case ObjectKind.HarvestStone: titleText=node.label;detail="石料 ×2  ·  锤  "+node.HarvestStage+"/2";break;
                 case ObjectKind.Wood: titleText="木料";detail="拾取 ×2";break;
                 case ObjectKind.Stone: titleText="石料";detail="拾取 ×2";break;
                 case ObjectKind.PatrolChest:

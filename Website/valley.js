@@ -89,7 +89,7 @@ hero.addEventListener('pointermove',e=>{
 });
 function animate() {
   cancelAnimationFrame(frame);
-  if (visible && !document.hidden && !reduce.matches && !$('dialog[open]')) frame=requestAnimationFrame(paint);
+  if (visible && hero.dataset.sky!=='day' && !document.hidden && !reduce.matches && !$('dialog[open]')) frame=requestAnimationFrame(paint);
 }
 new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;animate()}).observe(hero);
 document.addEventListener('visibilitychange',animate);
@@ -104,8 +104,8 @@ slider.oninput=()=>{
 slider.oninput();
 const controls={
  vr:$('#mode').textContent,
- pad:'左摇杆走近，右摇杆环顾。主手拿起提灯，按住右扳机蓄光，松开发射。十字键下展开舆图。',
- desk:'用 WASD 穿过林地，鼠标转动视角。按住 G 蓄光，松开施放。E 打开背包，Tab 展开舆图。'
+ pad:'左摇杆走近，右摇杆环顾。主手拿起提灯，按住右扳机蓄光，松开发射。短按十字键下升级，长按打开舆图。',
+ desk:'用 WASD 穿过林地，鼠标转动视角。按住 G 蓄光，松开施放。E 打开背包，P 升级，Tab 打开舆图。'
 };
 for (const b of all('.keys button')) b.onclick=()=>{
   for(const item of all('.keys button')) item.setAttribute('aria-pressed',String(item===b));
@@ -120,7 +120,13 @@ const album=[
  ['bell','林中旧门','藤蔓缠住了石拱，门下的灯还亮着。沿着它往前，就是另一处归火。'],
  ['chest','林路遗物','击败守卫，开箱收好辉光。再采些木料和石料，回工坊做一盏能留在路边的灯。'],
  ['ember','缠灯兽','看到地面的橙色光圈，赶快躲开扑击。打败缠灯兽，点亮塔顶的灯，就能学会引光。'],
- ['atlas','山谷舆图','用辉光、木料或石料换来图页。雾退到哪里，山川就显到哪里。'],
+ ['atlas','山谷舆图','清过雾的地方自动入图。想看更远，就在脚下这片山林买一页图。'],
+ ['blaze','烬天 · 火凤凰','西北坡的火光冲过树梢。等凤凰俯冲落地，侧身躲过火纹，回身瞄准胸前。'],
+ ['outpost','林海孤塔','散在山谷里的六座瞭望塔，是远行时落脚的地方。登上木梯就能找到床和电台。'],
+ ['lodge','林间歇脚处','山路远，先把火生起来。回程时，还能沿着灯火传送。'],
+ ['growth','守灯人','把辉光留给自己，或拿去添一盏路灯。生命、光能与耐力，都可以逐级提升。'],
+ ['embers','星河流转','最后一战落幕，金色的余烬穿过松梢。山谷里，第一缕霞光正在升起。'],
+ ['lane','晴日林道','山雾散尽，白昼长留。回到那条摸黑走过的小路，看看林间的光。'],
  ['twin','双目所见','左右两眼各看见一幅略有差别的画面。戴上配套眼镜，转头望向窗外。']
 ];
 let current=0;
@@ -128,7 +134,7 @@ const zoom=$('#zoom'),photo=$('#photo img');
 for (const [i,[file,title]] of album.entries()) {
   const button=document.createElement('button'), img=new Image();
   button.setAttribute('aria-label',title);
-  img.src='media/'+file+'.webp';img.alt='';img.loading='lazy';
+  img.src='media/thumb-'+file+'.webp';img.alt='';img.loading='lazy';
   button.append(img);$('.thumbs').append(button);
   button.onclick=()=>showPhoto(i);
 }
@@ -277,7 +283,134 @@ async function updateRelease(){
     if(!asset || !/^v?\d+\.\d+\.\d+$/.test(release.tag_name))return;
     $('.release').href=asset.browser_download_url;
     $('#version').textContent=release.tag_name;
+    if(release.tag_name!=='v1.0.1')$('#packageNote').textContent='官网展示开发版画面。本次下载包含的内容详见版本说明。';
     $('#size').textContent=Math.round(asset.size/1048576)+' MiB';
   }catch{/* Keep the checked-in download. */}
 }
 if(location.protocol!=='file:')updateRelease();
+
+
+// Swap the cover only once the next view is ready to paint.
+const skies=all('.skies button');
+let chosenSky='night';
+function selectSky(key) {
+  chosenSky=key;
+  const apply=()=>{
+    if(chosenSky!==key)return;
+    hero.dataset.sky=key;
+    skies.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sky===key)));
+    all('.scene img').forEach(img=>img.setAttribute('aria-hidden',String(!img.classList.contains(key==='night'?'vista':key+'-sky'))));
+    animate();
+  };
+  if(key==='night')return apply();
+  const shot=$('.'+key+'-sky');
+  if(shot.naturalWidth)return apply();
+  shot.onload=()=>{shot.classList.add('ready');apply()};
+  shot.src='media/sky-'+key+'.webp';
+}
+skies.forEach(b=>b.onclick=()=>selectSky(b.dataset.sky));
+selectSky('night');
+
+// Each field letter has two sites. A swipe continues to the next letter.
+const journeys=[
+  {reward:'挂灯',places:[
+   ['鹿角树屋','赤羽从木梯旁掠过。击退守卫，打开树下的箱子，再提灯走近火盆。'],
+   ['落星回廊','穿堂风吹不熄篝火。把箱里的篝火放在火盆六米内，再去引火。']]},
+  {reward:'篝火',places:[
+   ['苔灯木舍','沿山坡找一间尖顶木舍。赶走盘踞在屋前的守卫，借提灯的光点燃火盆。'],
+   ['雾钟堂','堂前的火盆结了冰。举灯蓄光，朝冰层射出一支灯矢。']]},
+  {reward:'石灯塔',places:[
+   ['守夜石门','石门前有一尊会动的岩石。等碎石落定，提灯靠近，续上第一处归火。'],
+   ['苍晶塔','塔下风急。取出箱里的篝火，在火盆六米内落下火种，再把光引回塔下。']]}
+];
+const letters=all('.route-list button'),stops=all('.pathbar button'),siteImg=$('.field-image img');
+let siteIndex=0;
+function visitSite(index,initial=false){
+  siteIndex=(index+journeys.length*2)%(journeys.length*2);
+  const route=Math.floor(siteIndex/2);
+  const {places,reward}=journeys[route];
+  const [name,desc]=places[siteIndex%2];
+  letters.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===route)));
+  stops.forEach((b,i)=>{
+    b.setAttribute('aria-pressed',String(i===siteIndex%2));
+    b.lastChild.textContent=places[i][0];
+  });
+  $('.field-image figcaption span').textContent='远行'+'一二三'[route];
+  $('.field-image figcaption span:last-child').textContent=letters[route].textContent.trim();
+  $('.entry p').textContent=desc;
+  $('.entry span').textContent='酬谢　'+reward+' · 4 辉光';
+  siteImg.alt=name;
+  if(!initial){
+    siteImg.onload=()=>{
+      if(!reduce.matches)siteImg.animate([{opacity:.34,transform:'scale(1.036)'},{opacity:1,transform:'scale(1)'}],{duration:550,easing:'ease-out'});
+    };
+    siteImg.src='media/patrol-'+siteIndex+'.webp';
+    if(!reduce.matches)$('.compass-rose svg').animate([{transform:'rotate(-70deg)'},{transform:'rotate(0deg)'}],{duration:650,easing:'ease-out'});
+  }
+}
+letters.forEach((b,i)=>b.onclick=()=>visitSite(i*2));
+stops.forEach((b,i)=>b.onclick=()=>visitSite(siteIndex-siteIndex%2+i));
+swipe($('.field-image'),step=>visitSite(siteIndex+step));
+visitSite(0,true);
+
+// Only fetch the sequence when a visitor is close to the finale.
+const dawn=$('#dawn'),timeline=$('.time-track input'),dayRun=$('.day-run'),phaseNames=all('.phase span');
+const views=[$('.dawn-images img')];
+let dayStart=0,dayFrame=0,playingDay=false;
+function loadDay(){
+  if(views.length>1)return;
+  for(let i=1;i<6;i++){
+    const layer=new Image();
+    layer.alt='';layer.style.opacity=0;layer.decoding='async';
+    layer.onload=renderDay;
+    layer.src='media/dawn-'+i+'.webp';
+    views.push(layer);
+    $('.dawn-images').append(layer);
+  }
+}
+function renderDay(){
+  const stage=Number(timeline.value)/1000;
+  const phase=Math.round(stage*(phaseNames.length-1));
+  timeline.parentElement.style.setProperty('--moment',(stage*100)+'%');
+  phaseNames.forEach((el,i)=>el.classList.toggle('now',i===phase));
+  timeline.setAttribute('aria-valuetext',phaseNames[phase].textContent+' '+Math.round(stage*100)+'%');
+  const marks=[0,.29,.54,.72,.86,1];
+  // Keep the preceding photograph opaque until the next one covers it completely.
+  let last=0;
+  for(let i=1;i<views.length;i++){
+    if(!views[i].naturalWidth)continue;
+    views[i].style.opacity=Math.max(0,Math.min(1,(stage-marks[last])/(marks[i]-marks[last])));
+    last=i;
+  }
+}
+function playDay(on){
+  cancelAnimationFrame(dayFrame);
+  playingDay=on;
+  dayRun.setAttribute('aria-label',on?'暂停天光变化':Number(timeline.value)===1000?'重播天光变化':'播放天光变化');
+  dayRun.querySelector('use').setAttribute('href',on?'#pause':'#play');
+  if(!on)return;
+  loadDay();
+  if(Number(timeline.value)===1000)timeline.value=0;
+  dayStart=performance.now()-Number(timeline.value)*14;
+  const tick=now=>{
+    const next=Math.max(0,Math.min(1000,Math.round((now-dayStart)/14)));
+    timeline.value=next;
+    renderDay();
+    if(next<1000)dayFrame=requestAnimationFrame(tick);else playDay(false);
+  };
+  dayFrame=requestAnimationFrame(tick);
+}
+dayRun.onclick=()=>playDay(!playingDay);
+timeline.oninput=()=>{loadDay();playDay(false);renderDay()};
+timeline.onpointerdown=()=>{if(playingDay)playDay(false)};
+timeline.onkeydown=e=>{
+  const step={ArrowLeft:-25,ArrowRight:25,ArrowDown:-25,ArrowUp:25}[e.key];
+  if(step){e.preventDefault();timeline.value=Number(timeline.value)+step;timeline.oninput()}
+};
+const nearby=new IntersectionObserver(([entry])=>{
+  if(entry.isIntersecting){loadDay();nearby.disconnect()}
+},{rootMargin:'360px'});
+nearby.observe(dawn);
+new IntersectionObserver(([entry])=>{if(!entry.isIntersecting&&playingDay)playDay(false)}).observe(dawn);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playingDay)playDay(false)});
+renderDay();

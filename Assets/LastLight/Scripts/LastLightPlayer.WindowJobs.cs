@@ -218,7 +218,7 @@ namespace LastLight
             bool upstairs=(transform.position-ClearAreaCenter).sqrMagnitude<10*10;
             if(windowSolved)
             {
-                g=upstairs?("窗下的灯亮了","到电台收回信",patrolRadio.transform,"巡灯电台"):
+                g=upstairs?("窗下的灯亮了","到电台收回信",NearbyRadio(),"巡灯电台"):
                     ("窗下的灯亮了","邮桌借光返塔",windowDesk.transform,"窗下邮桌");
                 return true;
             }

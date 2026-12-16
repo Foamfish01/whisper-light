@@ -99,8 +99,8 @@ namespace LastLight
         internal static bool HasNearby(LastLightPlayer player)
         {
             foreach (var halo in targets)
-                if (halo && halo.target && halo.target.HaloColor.a > 0f &&
-                    (player.head.position - halo.transform.position).sqrMagnitude <= ShowDistance * ShowDistance)
+                if (halo && halo.target && (player.head.position - halo.transform.position).sqrMagnitude <= ShowDistance * ShowDistance &&
+                    halo.target.HaloColor.a > 0f)
                     return true;
             return false;
         }
@@ -122,7 +122,7 @@ namespace LastLight
                 var categoryColor = target.HaloColor;
                 bool pointing = player.AimTarget == target;
                 if (categoryColor.a > 0f) currentColor = categoryColor;
-                visible = pointing || VisibleFrom(player);
+                visible = pointing || (categoryColor.a > 0f || fade > .001f) && VisibleFrom(player);
                 bool available = visible && categoryColor.a > 0f;
                 if (available && fade < .68f) fade = .68f;
                 fade = Mathf.MoveTowards(fade, available ? 1f : 0f, Time.unscaledDeltaTime * 6f);

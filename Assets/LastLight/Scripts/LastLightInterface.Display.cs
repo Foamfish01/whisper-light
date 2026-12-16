@@ -6,8 +6,23 @@ namespace LastLight
 {
     public sealed partial class LastLightInterface
     {
+        private const int OptionPitch=32;
         private const int ResolutionRow=LastLightOptions.Count;
-        private const int OptionsBack=ResolutionRow+1;
+        private const int SongRow=ResolutionRow+1;
+        private const int OptionsBack=SongRow+1;
+        private const string SongKey="LastLight.Music.Choice";
+        private static readonly string[] Songs={"随机播放","Forest","Scarlet Lounge","Solemn","Tranquility"};
+        internal int SongChoice { get; private set; }
+        internal bool Audition => SongChoice!=0 && (page==Page.Options || page==Page.Title ||
+            page==Page.Pause || page==Page.Slots || page==Page.DeleteSlot);
+        private void StepSong(int step)
+        {
+            focus=SongRow;
+            SongChoice=(SongChoice+step+Songs.Length)%Songs.Length;
+            PlayerPrefs.SetInt(SongKey,SongChoice);
+            saveOptions=true;
+            RefreshMenu();
+        }
         private const string WidthKey="LastLight.Display.Width";
         private const string HeightKey="LastLight.Display.Height";
         private Canvas uiCanvas;
@@ -92,7 +107,15 @@ namespace LastLight
 
         private void BuildDisplayChoice(Display d,RectTransform panel)
         {
-            var row=d.OptionRows[ResolutionRow]=Plate(panel,"Resolution",Top,0,-72-ResolutionRow*37,476,34,Color.clear);
+            SongChoice=Mathf.Clamp(PlayerPrefs.GetInt(SongKey,0),0,Songs.Length-1);
+            var music=d.OptionRows[SongRow]=Plate(panel,"Valley score",Top,0,-72-SongRow*OptionPitch,476,32,Color.clear);
+            Frame(music.transform,actionPanel,Tile,1.16f).name="Setting surface";
+            Frame(music.transform,actionFrame,WindowBorder,1.16f);
+            Label(music.transform,"探索配乐",Center,-158,0,128,30,16,Paper,TextAnchor.MiddleLeft);
+            Action(music.transform,"＜",Center,-63,0,44,30,()=>StepSong(-1));
+            d.NextSong=Action(music.transform,"＞",Center,177,0,44,30,()=>StepSong(1));
+            d.SongTitle=Label(music.transform,"",Center,57,0,184,30,16,Gold);
+            var row=d.OptionRows[ResolutionRow]=Plate(panel,"Resolution",Top,0,-72-ResolutionRow*OptionPitch,476,32,Color.clear);
             Frame(row.transform,actionPanel,Tile,1.16f).name="Setting surface";
             Frame(row.transform,actionFrame,WindowBorder,1.16f);
             Label(row.transform,"分辨率",Center,-158,0,128,30,16,Paper,TextAnchor.MiddleLeft);
@@ -103,6 +126,9 @@ namespace LastLight
 
         private void DrawDisplayChoice(Display d)
         {
+            d.SongTitle.text=Songs[SongChoice];
+            Emphasize(d.OptionRows[SongRow],focus==SongRow);
+            Emphasize(d.NextSong,focus==SongRow);
             var size=requestedSize ?? new Vector2Int(Screen.width,Screen.height);
             d.SizeLabel.text=size.x+" × "+size.y;
 #if UNITY_EDITOR

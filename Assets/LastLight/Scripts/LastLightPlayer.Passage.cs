@@ -7,7 +7,7 @@ namespace LastLight
         internal const int ScarCost = 15;
         private const int MaxScars = 3;
         private int lightScars;
-        internal int LightCapacity => 100 - lightScars * ScarCost;
+        internal int LightCapacity => DebugMode ? MaxLight : MaxLight - lightScars * ScarCost;
 
         private bool returningToLight, landedInLight;
         private float passageStart;
@@ -94,6 +94,7 @@ namespace LastLight
             UpdateMotionBlur();
             if (fallen)
             {
+                if(sunbird)sunbird.ResetDuel();
                 StartCollapse();
                 Health=0;
                 lightScars=Mathf.Min(MaxScars,lightScars+1);
@@ -162,11 +163,19 @@ namespace LastLight
             }
             if (forestTowerBeacon && forestTowerBeacon.completed) Consider(forestTowerBeacon);
             if (lakeBeacon && lakeBeacon.completed) Consider(lakeBeacon);
+            foreach(var s in posts)
+            {
+                if(!s.bed || !s.visited || (s.spawn.position-from).sqrMagnitude>=best)continue;
+                if(FindLightLanding(s.bed,out var at,out var rotation))
+                {best=(at-from).sqrMagnitude;goal=at;face=rotation;}
+            }
             foreach(var h in havens) if(h.Lit) Consider(h.seat);
+            foreach(var s in watchSites)if(s.brazier.completed)Consider(s.brazier);
             foreach(var lamp in builtLights)
                 if(lamp.state.item==Supply.BeaconKit && lamp.root)
                     Consider(lamp.root.GetComponent<LastLightObject>());
             transform.SetPositionAndRotation(goal,face);
+            TickWatchfires();
         }
     }
 }

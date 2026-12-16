@@ -22,19 +22,20 @@ namespace LastLight
             {
                 int row=i;
                 float x=i==0?0:((i-1)%2==0?-147:147);
-                float y=i==0?-87:-137-((i-1)/2)*43;
-                j.rows[i]=Action(panel,"",Top,x,y,i==0?574:280,36,()=>ChooseJournal(row));
+                float y=i==0?-78:-117-((i-1)/2)*35;
+                if(i>0 && i==LastLightPlayer.JournalCount && i%2!=0)x=0;
+                j.rows[i]=Action(panel,"",Top,x,y,i==0?574:280,i==0?34:31,()=>ChooseJournal(row));
                 j.labels[i]=j.rows[i].GetComponentInChildren<Text>();
             }
             j.progress=Label(panel,"",Bottom,0,78,582,31,18,Gold);
             j.destination=Label(panel,"",Bottom,0,45,598,28,17,Paper);
         }
 
-        private void OpenJournal(bool quick)
+        internal void OpenJournal()
         {
             journalReturn=page==Page.Pause ? Page.Pause : Page.Play;
             Show(Page.Journal);
-            focus=quick ? 1 : player.JournalSelection;
+            focus=player.JournalSelection;
             RefreshMenu();
         }
 
@@ -54,6 +55,7 @@ namespace LastLight
             {
                 int next=focus-2*move.y;
                 if(next<=LastLightPlayer.JournalCount)focus=Mathf.Max(0,next);
+                else if(next==LastLightPlayer.JournalCount+1 && focus<LastLightPlayer.JournalCount)focus=LastLightPlayer.JournalCount;
             }
             else if(move.x!=0)
                 focus=Mathf.Min(LastLightPlayer.JournalCount,1+(focus-1)/2*2+(move.x>0?1:0));

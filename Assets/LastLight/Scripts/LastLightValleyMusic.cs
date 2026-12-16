@@ -13,6 +13,7 @@ namespace LastLight
         private int cursor = Tracks.Length, last = -1;
         private float rest, envelope, attention = 1f, startup;
         private bool running, suspended, heard;
+        private int choice;
 
         internal LastLightValleyMusic(Transform parent)
         {
@@ -28,6 +29,7 @@ namespace LastLight
 
         private int Take()
         {
+            if(choice>0)return last=choice-1;
             if (cursor == order.Length)
             {
                 for (int i = order.Length - 1; i > 0; --i)
@@ -55,13 +57,24 @@ namespace LastLight
             startup = 0f;
         }
 
-        internal void Tick(bool play, bool combat, float volume, float dt)
+        internal void Tick(bool play, bool combat, float volume, float dt, int pick)
         {
             if (!voice) return;
+            if(choice!=pick)
+            {
+                voice.volume=Mathf.MoveTowards(voice.volume,0f,dt*1.15f);
+                if(voice.volume>0f)return;
+                // Do not let a slow previous async request take over a later selection.
+                loading=null;
+                Finish();
+                choice=pick;
+                rest=.15f;
+                cursor=order.Length;
+            }
             bool listen = play && volume > 0f;
             if (!running)
             {
-                if (!listen || combat) return;
+                if (!listen || (combat && choice==0)) return;
                 rest -= dt;
                 if (rest > 0) return;
                 if (loading == null)
@@ -95,7 +108,7 @@ namespace LastLight
             envelope = Mathf.MoveTowards(envelope, listen ? 1f : 0f, dt * (listen ? .78f : 2.15f));
             attention = Mathf.MoveTowards(attention, combat ? .27f : 1f, dt * (combat ? 1.5f : .32f));
             float position = voice.time;
-            float edge = Mathf.Min(position / 4.5f, (voice.clip.length - position) / 6f);
+            float edge = Mathf.Min(position / (choice>0?1.25f:4.5f), (voice.clip.length - position) / 6f);
             float level = .34f * volume * attention * envelope * Mathf.SmoothStep(0, 1, edge);
             voice.volume = Mathf.MoveTowards(voice.volume, level, dt * .7f);
             if (!listen && envelope <= 0 && voice.volume <= 0)

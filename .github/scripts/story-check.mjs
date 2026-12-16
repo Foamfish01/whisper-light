@@ -24,3 +24,21 @@ assert.deepEqual(cues, lines.map((line,i)=>[times[i],line.replaceAll('\n','')]),
 const images = readdirSync('Website/media').filter(n=>/^story\d+\.webp$/.test(n)).sort();
 assert.deepEqual(images,lines.map((_,i)=>'story'+i+'.webp').sort());
 console.log(title,version,lines.length+' cues',times.reduce((a,b)=>a+b,0)+' ms',pitch);
+
+// The deploy job checks out only these files and Website. Keep the new paths covered.
+const imagesOnSite = new Set(readdirSync('Website/media'));
+for(const part of ['patrol','dawn']) {
+  for (let i=0;i<6;i++) assert.ok(imagesOnSite.has(part+'-'+i+'.webp'),part+' '+i);
+}
+for(const key of ['day','ember'])assert.ok(imagesOnSite.has('sky-'+key+'.webp'));
+const album = js.match(/const album=\[([\s\S]+?)\];/)[1];
+for(const [,key] of album.matchAll(/\['([^']+)',/g)){
+  for(const prefix of ['', 'thumb-']) assert.ok(imagesOnSite.has(prefix+key+'.webp'),prefix+key);
+}
+const tasks=Number(instructions.match(/主线和\s*(\d+)\s*项委托/)[1]);
+for(const doc of ['README.md','Docs/游戏说明书.md']) assert.match(read(doc),new RegExp(tasks+' *项委托'),doc);
+const num='零一二三四五六七八九';
+if(tasks>=10 && tasks<100) {
+  const count=(tasks<20?'':num[Math.floor(tasks/10)])+'十'+(tasks%10?num[tasks%10]:'');
+  assert.ok(html.split(count+'份委托').length>=3,'Check the commission count on the cover and in the finale');
+}

@@ -114,6 +114,8 @@ namespace LastLight
 
         internal bool CrossRelay(LastLightObject source)
         {
+            if (source && source.completed && FindPatrol(source)?.court!=null)
+                return OpenLightRoutes(source);
             if (!RelayOpen || (source != EastFire && source != SouthFire) || relays[1].Turning ||
                 Time.time - crossedAt < 1f || climbing || plunging || paused) return false;
             var destination = source == EastFire ? patrols[7] : patrols[6];
@@ -122,6 +124,7 @@ namespace LastLight
                 SetProgressNotice("另一端的落脚处被挡住了");
                 return false;
             }
+            ResetFlight();
             CancelLanternCharge();
             controller.enabled = false;
             transform.position = arrival;

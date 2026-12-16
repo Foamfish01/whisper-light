@@ -52,7 +52,8 @@ namespace LastLight
             internal RectTransform SideRow, LostEnergy;
             internal CanvasGroup HudOpacity;
             internal RawImage Veil;
-            internal Image Smaller, Larger;
+            internal Image Smaller, Larger, NextSong;
+            internal Text SongTitle;
             internal Text SizeLabel;
             internal Text Verse;
             internal MoonPanel Moon;
@@ -73,6 +74,9 @@ namespace LastLight
             internal Text SlotStatus, CraftStatus, RouteTitle, RouteStatus;
             internal readonly Image[] RouteButtons = new Image[8], RouteLights = new Image[8];
             internal readonly Text[] RouteNames = new Text[8];
+            internal RectTransform sunTrack,sunFill;
+            internal Text sunName, dawnVerse;
+            internal readonly GrowthPanel growth=new GrowthPanel();
             internal readonly JournalPanel journal = new JournalPanel();
             internal readonly Image[] PauseButtons = new Image[10], SenseButtons = new Image[5];
             internal readonly Text[] SenseCaptions = new Text[5];
@@ -82,7 +86,7 @@ namespace LastLight
             internal readonly Cell[] Hotbar = new Cell[LastLightInventory.HotbarSize];
             internal readonly Cell[] Bag = new Cell[InventoryEnd];
             internal Cell Offhand;
-            internal Image BagClose, CreditsBack, MotionToggle, CompassToggle;
+            internal Image BagClose, CreditsBack, MotionToggle, CompassToggle, DebugToggle;
             internal Text PoseReadout;
             internal CanvasGroup StorageOpacity;
             internal Text CarryCount;
@@ -121,6 +125,7 @@ namespace LastLight
 
             d.Compass = BuildCompass(d.Hud);
             d.Sight = BuildReading(d.Hud);
+            BuildSunHUD(d);
             d.Aim = Plate(d.Hud, "View reticle", Center, 0, 0, 22, 22, Paper);
             d.Aim.sprite = aim;
             d.Aim.preserveAspect = true;
@@ -172,19 +177,21 @@ namespace LastLight
                 var button=d.SenseButtons[i]=Action(panel, i==0?"追踪主线":i==4?"返回":"", Top,0,-96-i*52,337,41,()=>Activate(row));
                 d.SenseCaptions[i]=button.GetComponentInChildren<Text>();
             }
-            panel = Window(d, Page.Options, "设置", 540, 534);
+            panel = Window(d, Page.Options, "设置", 540, 546);
             for (int index = 0; index < Options.Labels.Length; index++)
             {
                 int option = index;
-                Image row = d.OptionRows[index] = Plate(panel, "Setting row", Top, 0, -72 - index * 37, 476, 34, Color.clear);
+                Image row = d.OptionRows[index] = Plate(panel, "Setting row", Top, 0, -72 - index * OptionPitch, 476, 32, Color.clear);
                 Frame(row.transform, actionPanel, Tile, 1.16f).name = "Setting surface";
                 Frame(row.transform, actionFrame, WindowBorder, 1.16f);
                 Label(row.transform, Options.Labels[index], Center, -158, 0, 128, 30, 16, Paper, TextAnchor.MiddleLeft);
-                if (option == LastLightOptions.MotionBlurIndex || option == LastLightOptions.CompassIndex)
+                if (LastLightOptions.IsToggle(option))
                 {
                     Image toggle = Action(row.transform, "", Center, 22, 0, 200, 30, () => Activate(option));
                     if (option == LastLightOptions.CompassIndex)
                     { toggle.name = "Compass toggle"; d.CompassToggle = toggle; }
+                    else if (option == LastLightOptions.DebugIndex)
+                    { toggle.name = "Debug toggle"; d.DebugToggle = toggle; }
                     else { toggle.name = "Motion blur toggle"; d.MotionToggle = toggle; }
                     d.Values[index] = toggle.GetComponentInChildren<Text>();
                 }
@@ -214,14 +221,15 @@ namespace LastLight
             BuildWorkshopAndTitle(d);
             BuildChart(d);
             BuildJournal(d);
+            BuildGrowth(d);
 
             panel = Window(d, Page.Credits, "素材鸣谢", 574, 408);
             Label(panel, "界面与准星 · Kenney\n物品图标 · Delapouite、Lorc / Game-icons.net\n装备 · Poly Haven　　　 雾灵 · seyXR", Top,
                 0, -101, 516, 80, 16, Paper);
             Label(panel, "山谷生灵   /   Sketchfab", Top, 0, -165, 490, 28, 16, Gold);
-            Label(panel, "石灵 · shadow798　　　 霜脊 · InaLaAtzu\n衔曦鸟 · NORBERTO-3D　　 逐云兽 · witsanusuperball\n蜂鸟 · Animal Animator　　 噬露灵 · Witsanu Superball\n林兔 · WildMesh 3D  (CC BY-NC 4.0)", Top,
+            Label(panel, "石灵 · shadow798　　　 霜脊 · InaLaAtzu\n衔曦鸟 · NORBERTO-3D　　 逐云兽 · witsanusuperball\n蜂鸟 · Animal Animator　　 噬露灵 · Witsanu Superball", Top,
                 0, -238, 534, 104, 16, Paper);
-            Label(panel, "其余六套山谷生灵模型 · CC BY 4.0", Top, 0, -311, 496, 26, 14, Muted);
+            Label(panel, "建筑与生灵鸣谢详见随附素材说明", Top, 0, -311, 496, 26, 14, Muted);
             d.CreditsBack = Action(panel, "返回", Bottom, 0, 42, 158, 40, GoBack);
 
             d.CarryIcon = Plate(d.Layout, "Item on cursor", Center, 0, 0, 37, 37, Paper);
@@ -548,11 +556,12 @@ namespace LastLight
                 d.SenseCaptions[2].text = player.stereo ? "切换到单目" : "切换到双目";
                 d.SenseCaptions[3].text = player.PairAction;
             }
-            if (page == Page.Play) UpdateCompass(d.Compass, guide.target, guide.landmark);
-            d.LostEnergy.gameObject.SetActive(player.LightCapacity<100);
-            d.LostEnergy.anchorMin=Vector2.right*(player.LightCapacity*.01f);
+            if(page==Page.Play && !player.Dueling) UpdateCompass(d.Compass, guide.target, guide.landmark);
+            d.LostEnergy.gameObject.SetActive(player.LightCapacity<player.MaxLight);
+            d.LostEnergy.anchorMin=Vector2.right*(player.LightCapacity/(float)player.MaxLight);
             UpdateMenuTransition(d);
             ShowReading(d);
+            PaintSunHUD(d);
             d.GestureLamp.enabled = player.GestureEnabled || player.GestureStandby;
             if (d.GestureLamp.enabled)
             {
@@ -561,8 +570,8 @@ namespace LastLight
                     !player.GestureOnline ? CellOutline :
                     !player.HandInView ? Paper : Color.Lerp(Gold, LuminousYellow, player.LanternCharge);
             }
-            UpdateMeter(d.Health, player.Health / 100f);
-            UpdateMeter(d.Energy, player.LightEnergy / 100f);
+            UpdateMeter(d.Health, player.Health / player.MaxHealth);
+            UpdateMeter(d.Energy, player.LightEnergy / player.MaxLight);
             Color energyTint = player.LightReboundReady ? new Color(.62f, .91f, 1f) : Paper;
             d.Recharge.Refresh(player);
             Color recovery = player.RechargeCool ? new Color(.18f,.58f,.91f) : new Color(1f,.60f,.20f);
@@ -587,8 +596,10 @@ namespace LastLight
         private void RefreshMenu(Display d)
         {
             d.Hud.gameObject.SetActive(page == Page.Play);
+            d.dawnVerse.gameObject.SetActive(page==Page.Play && player.SeeingDawn);
             d.Scrim.gameObject.SetActive(page != Page.Play);
             RefreshExtraPage(d);
+            if (page==Page.Growth) PaintGrowth(d.growth);
             if (page==Page.Journal) RefreshJournal(d.journal);
             for (int index = 0; index < d.Menus.Length; index++)
             {
@@ -620,6 +631,7 @@ namespace LastLight
                     Emphasize(d.OptionRows[index], index == focus);
                 }
                 Emphasize(d.CompassToggle, focus == LastLightOptions.CompassIndex);
+                Emphasize(d.DebugToggle, focus == LastLightOptions.DebugIndex);
                 Emphasize(d.MotionToggle, focus == LastLightOptions.MotionBlurIndex);
                 DrawDisplayChoice(d);
                 Emphasize(d.OptionRows[OptionsBack], focus == OptionsBack);
@@ -650,10 +662,12 @@ namespace LastLight
             if (bag && index == transferSource) slot.Count -= heldCount;
             cell.Icon.sprite = icons[(int)slot.Item];
             cell.Icon.enabled = slot.Count > 0 && cell.Icon.sprite != null;
-            if (cell.DisplayedCount != slot.Count)
+            bool infinite = inventory.UsingPalette && slot.Count > 0 && slot.Item >= Supply.Wood;
+            int displayCount = infinite ? -2 : slot.Count;
+            if (cell.DisplayedCount != displayCount)
             {
-                cell.DisplayedCount = slot.Count;
-                cell.Count.text = slot.Count > 0 ? slot.Count.ToString() : string.Empty;
+                cell.DisplayedCount = displayCount;
+                cell.Count.text = infinite ? "∞" : slot.Count > 0 ? slot.Count.ToString() : string.Empty;
             }
             bool equipped = index == inventory.Selected || index == LastLightInventory.OffhandIndex && slot.Count > 0;
             bool highlighted = !bag && equipped;

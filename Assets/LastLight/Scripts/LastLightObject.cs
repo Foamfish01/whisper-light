@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace LastLight
 {
-    public enum ObjectKind { Wood, Stone, Camp, Bridge, Tower, Bed, Storage, GuardedSupplies, ForestWard, ForestTowerBeacon, ForestTowerSideLamp, LakeTowerBeacon, HarvestWood, HarvestStone, TrailSupply, ShedReserve, PierRepair, AnglerReward, BuiltLamp, PatrolChest, PatrolBrazier, PatrolRadio, RelayLens, HavenSeat, HavenCache, HavenFire, WayBeacon, Wick, WindowPost, WindowClock, WindowChime, HavenLetter }
+    public enum ObjectKind { Wood, Stone, Camp, Bridge, Tower, Bed, Storage, GuardedSupplies, ForestWard, ForestTowerBeacon, ForestTowerSideLamp, LakeTowerBeacon, HarvestWood, HarvestStone, TrailSupply, ShedReserve, PierRepair, AnglerReward, BuiltLamp, PatrolChest, PatrolBrazier, PatrolRadio, RelayLens, HavenSeat, HavenCache, HavenFire, WayBeacon, Wick, WindowPost, WindowClock, WindowChime, HavenLetter, WatchDesk }
 
     public sealed class LastLightObject : MonoBehaviour
     {
@@ -15,6 +15,8 @@ namespace LastLight
         private LastLightWisp guard;
         private float nextGather;
         internal bool RepeatableHalo { get; set; }
+        internal LastLightDuskGuardian WatchGuard { get; set; }
+        internal LastLightObject HaloAfter { get; set; }
         internal int HarvestStage { get; private set; }
         internal string ProgressId { get; set; }
 
@@ -35,6 +37,8 @@ namespace LastLight
             get
             {
                 if (completed && kind != ObjectKind.TrailSupply && !RepeatableHalo) return Color.clear;
+                if (WatchGuard && !WatchGuard.Defeated || HaloAfter && !HaloAfter.completed) return Color.clear;
+                if (kind==ObjectKind.WatchDesk) return new Color(.94f,.72f,.36f,.48f);
                 if (RepeatableHalo || kind == ObjectKind.RelayLens) return new Color(.26f,.88f,1f,.83f);
                 switch (kind)
                 {
@@ -70,6 +74,7 @@ namespace LastLight
 
         private bool TryUse(LastLightPlayer player)
         {
+            if (kind == ObjectKind.WatchDesk) return player.ReadWatchDesk(this);
             if (kind == ObjectKind.HavenSeat || kind == ObjectKind.HavenCache || kind == ObjectKind.HavenFire)
                 return player.UseHaven(this);
             if (IsLetterProp) return player.UseLetterProp(this);
@@ -178,6 +183,7 @@ namespace LastLight
             {
                 case ObjectKind.Wick: return "借火 · 光能 12";
                 case ObjectKind.HavenFire: return "点亮归火 · 木 2 石 1 辉光 1";
+                case ObjectKind.WatchDesk: return player.WatchNotes(this);
                 case ObjectKind.HavenSeat: return label + " · 休整";
                 case ObjectKind.WayBeacon: return "辉光石灯塔 · 休整与传送";
                 case ObjectKind.HavenCache: return "守灯人补给 · 木 2 石 1 辉光 1";

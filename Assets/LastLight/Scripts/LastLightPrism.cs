@@ -103,6 +103,65 @@ namespace LastLight
             }
         }
 
+        // Gold primaries with cooler, trailing barbs. All feathers share one dynamic mesh.
+        internal void SolarWings(Vector3 p,Vector3 side,Vector3 forward,float clock,int phase,bool open,float end)
+        {
+            float fade=end<0?1:1-Mathf.SmoothStep(0,1,Mathf.Clamp01(end/3.7f));
+            var gold=new Color(1,.75f,.28f);
+            float beat=Mathf.Sin(clock*4.6f);
+            Star(p,open?2.4f:1.7f,Honey,.37f*fade,0,1,true);
+            if(open){
+                Star(p,1.08f,gold,1,.78f);
+                Arc(p,right,up,1.55f,clock,5.9f,.028f,gold,.87f,44);
+            }
+            for(int sign=-1;sign<=1;sign+=2)
+            for(int j=0;j<5;j++){
+                float s=1-j*.135f;
+                Vector3 root=p+side*sign*(.68f+2.35f*s)+Vector3.up*(.37f+beat*.5f*s)-forward*.38f;
+                Vector3 prev=root;
+                for(int k=1;k<=10;k++){
+                    float u=k*.1f;
+                    Vector3 tip=root-forward*(u*(1.85f+1.5f*s))+
+                        side*sign*(u*s*(phase*.23f+.6f))+Vector3.up*(u*(s*1.7f-.9f)+u*.36f*Mathf.Sin(clock*4+j-u*6));
+                    Stroke(prev,tip,.052f*(1-u+.1f),.049f*(1-u),j%2==0?Honey:gold,.65f*fade);
+                    prev=tip;
+                }
+                Star(prev,.14f+.09f*s,gold,.9f*fade,clock*.5f+j,.46f);
+            }
+            int count=end<0?28:128;
+            for(int i=0;i<count;i++){
+                float u=Mathf.Repeat(clock*.34f+i*.618f,1);
+                float a=i*2.4f+u*2+clock*.54f;
+                Vector3 dir=side*Mathf.Cos(a)+forward*Mathf.Sin(a);
+                Vector3 q=p+dir*(1.38f+u*2.5f)+Vector3.up*(u*3-1.5f);
+                if(end>=0)q+=dir*(end*(2+i%8))+Vector3.up*end*(i%11-4);
+                Star(q,.08f+.11f*u,i%4==0?gold:Honey,Mathf.Sin(u*Mathf.PI)*fade,a,.48f);
+            }
+        }
+        internal void SunReturn(Vector3 p,float age)
+        {
+            var pearl=new Color(1,.81f,.47f);
+            for(int i=0;i<5;i++){
+                float u=Mathf.Clamp01((age-i*.43f)/4.9f);
+                float a=2.4f*i+1.6f*u;
+                if(u<=0||u>=1)continue;
+                var c=p+Vector3.up*(1+i*1.7f+u*7f);
+                for(int j=0;j<4;j++)
+                    Arc(c,Vector3.right,Vector3.forward,1+u*u*72,a+j*Tau*.25f,1.5f,.085f+u*.14f,
+                        i%2==0?pearl:Honey,(1-u)*.78f,36);
+            }
+            if(age>9)return;
+            for(int j=0;j<156;j++){
+                float u=Mathf.Clamp01((age-.023f*j)/5.15f);
+                if(u<=0||u>=1)continue;
+                float a=2.4f*j+u*2.85f;
+                Vector3 direction=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                var h=p+direction*((7+j%21)*u)+Vector3.up*(2+u*(15+j%23));
+                Star(h,.24f+.045f*(j%6),pearl,.93f*Mathf.Sin(u*Mathf.PI),a,.37f);
+                Stroke(h,h-Vector3.up*(1.55f*u)-direction*(.8f*u),.034f,.002f,Honey,.62f*(1-u));
+            }
+        }
+
         internal void Focus(Vector3 center, Vector3 lamp, float charge, bool reflected)
         {
             Color fire = reflected ? Ice : Honey, edge = reflected ? Iris : Ice;

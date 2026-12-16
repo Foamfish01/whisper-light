@@ -4,7 +4,8 @@ namespace LastLight
 {
     internal sealed class LastLightWisp : MonoBehaviour
     {
-        private const float MaxHealth = 42f;
+        private float distanceRank;
+        private float MaxHealth => Mathf.Round((109f)*(1f+1.05f*distanceRank));
         private const float HoverHeight = 1.03f;
         private const float AttackRange = 1.52f;
         private const float AttackWindup = 0.66f;
@@ -38,7 +39,7 @@ namespace LastLight
 
         internal void Initialize(LastLightPlayer owner, Terrain ground, GameObject source)
         {
-            player = owner;
+            player = owner; distanceRank=owner.DistanceRank(transform.position);
             terrain = ground;
             home = transform.position;
             body = Instantiate(source, transform).transform;
@@ -162,7 +163,7 @@ namespace LastLight
                 cooldownUntil = now + 1.1f;
                 LastLightSfx.PlayAt("swing", transform.position, .45f);
                 if (distance <= AttackRange + .18f && visible)
-                    player.TakeDamage(18f);
+                    player.TakeDamage((18f)*(1f+.48f*distanceRank));
                 return;
             }
 

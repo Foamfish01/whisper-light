@@ -36,7 +36,8 @@ namespace LastLight
 
         internal bool Defeated { get; private set; }
         internal float CurrentHealth => Mathf.Max(health,0f);
-        internal float FullHealth => 70f;
+        private float distanceRank;
+        internal float FullHealth => Mathf.Round((152f)*(1f+.92f*distanceRank));
         internal bool RewardClaimed => reward && reward.completed;
         internal Vector4 LureLight
         {
@@ -55,7 +56,7 @@ namespace LastLight
             clips[1] = Resources.Load<AnimationClip>(Asset + "bite-a");
             clips[2] = Resources.Load<AnimationClip>(Asset + "bite-b");
             if (!clips[0] || !clips[1] || !clips[2]) return false;
-            player = owner;
+            player = owner; distanceRank=owner.DistanceRank(transform.position);
             terrain = ground;
             home = transform.position;
             safeBankZ = bankZ;
@@ -124,7 +125,7 @@ namespace LastLight
             reaction?.ResetPose();
             if (Defeated) return;
             phase = Phase.Hover;
-            health = 70f;
+            health = FullHealth;
             exposedUntil = 0f;
             transform.position = home;
             SetPose(0, 0f, 0f);
@@ -201,7 +202,7 @@ namespace LastLight
                         LastLightSfx.PlayAt("hit_water", mouth, .67f);
                         LastLightWorldParticles.Burst(impact, mouth, Vector3.up, false);
                         if (close && Vector3.Distance(mouth, target) < 1.35f && !Blocked(mouth, target))
-                            player.TakeDamage(18f);
+                            player.TakeDamage((18f)*(1f+.48f*distanceRank));
                     }
                     if (t < 1f) break;
                     phase = Phase.Recover;

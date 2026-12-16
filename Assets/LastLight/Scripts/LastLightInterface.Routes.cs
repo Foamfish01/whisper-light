@@ -12,7 +12,7 @@ namespace LastLight
         private int VisibleStops => Mathf.Min(3,routeList.Count-routeOffset);
         private bool CanPack => routeSource && routeSource.kind==ObjectKind.WayBeacon;
         internal LastLightObject WorkshopSource => page == Page.Craft ? routeSource : null;
-        private int WorkshopRows => player.AtWorkshop(routeSource) ? (player.LightCapacity<100 ? 2 : 1) : 0;
+        private int WorkshopRows => player.AtWorkshop(routeSource) ? (player.LightCapacity<player.MaxLight ? 2 : 1) : 0;
         private int RouteCount => 2+WorkshopRows+VisibleStops+(routeList.Count>3 ? 1 : 0)+(CanPack ? 1 : 0);
 
         internal void OpenRoutes(LastLightObject origin,List<LastLightObject> targets)
@@ -43,7 +43,7 @@ namespace LastLight
             }
         }
 
-        private static string StopName(LastLightObject node) => node.kind==ObjectKind.Bed?"初始瞭望塔":node.label;
+        private static string StopName(LastLightObject node) => node.kind==ObjectKind.Bed && node.label=="床"?"初始瞭望塔":node.label;
         private void RefreshRoutes(Display d)
         {
             var menu=d.Menus[(int)Page.Routes-1];

@@ -83,6 +83,7 @@ namespace LastLight
                 best=4f;
                 cool=true;
             }
+            if(Dueling && HoldingLantern && best<9f){best=9f;cool=false;}
             if (best <= 0f) return;
             RechargePerSecond = best;
             RechargeCool = cool;

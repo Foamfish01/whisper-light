@@ -24,7 +24,7 @@ namespace LastLight
         private AnimationClipPlayable[] clips;
         private Phase phase;
         private float openHeight, health, began, next, exposed, impact, nearLightAt, lastSample, nextTell;
-        private bool hit, inLight, peaceful;
+        private bool hit, inLight, peaceful, echoCast, enraged;
         private Color hue;
         internal bool Defeated { get; private set; }
         internal float CurrentHealth => Mathf.Max(health,0f);
@@ -32,26 +32,38 @@ namespace LastLight
         internal float DefeatedAt { get; private set; }
         internal bool AwakeNearby => body && body.gameObject.activeSelf && enabled;
         internal bool Restored => peaceful;
-        internal string Title => kind==DuskKind.Rune ? "苔灯石灵" : kind==DuskKind.Frost ? "霜脊守望者" :
+        private int watch=-1;
+        private string watchName,watchHint;
+        private static readonly float[] WatchLife={192,228,158,187,202,245};
+        internal void AssignWatch(int number,string title,string hint)
+        { watch=number;watchName=title;watchHint=hint; }
+        internal string Title => watch>=0?watchName:kind==DuskKind.Rune ? "苔灯石灵" : kind==DuskKind.Frost ? "霜脊守望者" :
             kind==DuskKind.Dawn ? "衔曦鸟" : "逐云兽";
-        internal string Hint => kind==DuskKind.Rune ? "亮起时蓄光破甲" : kind==DuskKind.Frost ? "离开霜圈，借灯融冰" :
+        internal string Hint => watch>=0?watchHint:kind==DuskKind.Rune ? "亮起时蓄光破甲" : kind==DuskKind.Frost ? "离开霜圈，借灯融冰" :
             kind==DuskKind.Dawn ? "避开焰痕，等它落下" : "跃过风环，蓄光截断";
         private bool Flier => kind==DuskKind.Dawn || kind==DuskKind.Wind;
-        private float Life => kind==DuskKind.Rune ? 82f : kind==DuskKind.Frost ? 72f : kind==DuskKind.Dawn ? 188f : 215f;
-        private float Windup => kind==DuskKind.Rune ? 1.05f : kind==DuskKind.Frost ? 1.32f : 1.55f;
-        private float Duration => kind==DuskKind.Wind ? 1.60f : kind==DuskKind.Dawn ? .92f : .46f;
+        private float distanceRank;
+        private float Life => Mathf.Round((watch>=0?WatchLife[watch]*1.6f:kind==DuskKind.Rune?134f:kind==DuskKind.Frost?126f:kind==DuskKind.Dawn?248f:286f)*(1f+.92f*distanceRank));
+        private bool Returns => watch==0 || watch==1 || watch==2 || watch==3 || watch==5;
+        private bool Wave => kind==DuskKind.Wind && !(watch==5 && echoCast);
+        private float Windup => echoCast ? (watch==3||watch==5 ? 1.05f:.83f) : kind==DuskKind.Rune ? 1.05f : kind==DuskKind.Frost ? 1.32f : 1.55f;
+        private float Duration => watch==5 && echoCast ? .49f : kind==DuskKind.Wind ? 1.60f : kind==DuskKind.Dawn ? .92f : .46f;
         private Vector3 Heart => transform.position+shell.center;
         private LastLightSurface Surface => kind==DuskKind.Rune ? LastLightSurface.Stone :
             kind==DuskKind.Frost ? LastLightSurface.Water : LastLightSurface.Mist;
 
         internal void Initialize(LastLightPlayer owner,Terrain ground,DuskKind type)
         {
-            player=owner;terrain=ground;kind=type;origin=transform.position;
+            player=owner; distanceRank=owner.DistanceRank(transform.position);terrain=ground;kind=type;origin=transform.position;
             hue=kind==DuskKind.Rune ? new Color(.34f,.95f,.47f) : kind==DuskKind.Frost ?
                 new Color(.15f,.73f,1) : kind==DuskKind.Dawn ? new Color(1,.36f,.035f) : new Color(.36f,.55f,1);
+            if(watch==4)hue=new Color(1,.65f,.15f);
+            if(watch==5)hue=new Color(.17f,.97f,.86f);
+            if(watch==1)hue=new Color(.77f,.5f,1);
             shell=gameObject.AddComponent<CapsuleCollider>();
             shell.radius=Flier ? .68f : .57f;
             shell.height=Flier ? 1.42f : 1.96f;
+            if(watch>=0){shell.height*=1.16f;shell.radius*=1.16f;}
             shell.center=Vector3.up*(Flier ? 2.35f : 1.04f);
             gameObject.AddComponent<LastLightActionTarget>().Hit+=Receive;
             health=Life;
@@ -67,7 +79,7 @@ namespace LastLight
             body.localPosition=shell.center;
             model=Instantiate(Resources.Load<GameObject>(path+"model"),body).transform;
             float scale=kind==DuskKind.Rune ? .266f : kind==DuskKind.Frost ? .00114f : kind==DuskKind.Dawn ? .90f : 1.72f;
-            model.localScale*=scale;
+            model.localScale*=scale*(watch>=0?1.16f:1f);
             if(kind==DuskKind.Frost)model.localRotation=Quaternion.Euler(0,180,0)*model.localRotation;
             var skins=model.GetComponentsInChildren<SkinnedMeshRenderer>();
             if(Flier)core=skins[0].bones[kind==DuskKind.Dawn ? 1:3];
@@ -208,14 +220,14 @@ namespace LastLight
                 {
                     nextTell=t+.032f;
                     Color alarm=Color.Lerp(hue,new Color(1,.31f,.10f),progress);
-                    float radius=kind==DuskKind.Wind?1.4f:kind==DuskKind.Dawn?1.45f:1.86f;
+                    float radius=watch==1 && echoCast?9.7f:Wave?1.4f:kind==DuskKind.Dawn?1.45f:watch==4&&enraged?2.5f:1.86f;
                     ring.Show(mark,radius,alarm,.055f);
                     echo.Show(mark,Mathf.Lerp(radius*1.46f,radius,progress),alarm,.022f);
                 }
                 if(age>=Windup)
                 {
                     phase=Phase.Cast;began=t;hit=false;ring.Hide();echo.Hide();
-                    LastLightSfx.PlayAt(kind==DuskKind.Rune?"enemy_stone_heavy":kind==DuskKind.Frost?"glade_crack":
+                    LastLightSfx.PlayAt(kind==DuskKind.Rune?"enemy_stone_heavy":(kind==DuskKind.Frost || watch==5 && echoCast)?"glade_crack":
                         kind==DuskKind.Dawn?"fire_ignite":"prism_cross",mark,.7f);
                 }
                 progress*=.61f;
@@ -225,14 +237,18 @@ namespace LastLight
                 float u=Mathf.Clamp01(age/Duration);
                 warn=1-u;progress=.61f+.39f*u;motion=2;
                 if(Flier)lift=Mathf.Lerp(3.36f,1.36f,Mathf.SmoothStep(0,1,u));
-                if(kind==DuskKind.Dawn && distance>2.1f)
+                if(kind==DuskKind.Dawn && !echoCast && distance>2.1f)
                 {
                     // The dive follows the original cast, so a sidestep really dodges the trail.
                     float advance=Mathf.Min(distance-2.1f,dt*6.7f*Mathf.Sin(u*Mathf.PI));
                     Step(direction*advance);
                 }
                 Pulse(at,u,t);
-                if(u>=1)Open(t,Flier?2.45f:1.45f);
+                if(u>=1)
+                {
+                    if(!echoCast && enraged && Returns && range<18*18 && Clear(at))Reprise(at,t);
+                    else Open(t,Flier?2.45f:1.45f);
+                }
             }
             else
             {
@@ -260,6 +276,7 @@ namespace LastLight
 
         private void Tell(Vector3 target,float now)
         {
+            echoCast=false;
             phase=Phase.Call;began=now;nextTell=0;
             direction=Vector3.ProjectOnPlane(target-transform.position,Vector3.up).normalized;
             mark=LastLightPlayer.ForestGround(terrain,kind==DuskKind.Wind ? transform.position :
@@ -268,10 +285,25 @@ namespace LastLight
                 kind==DuskKind.Dawn?"glade_wings":"tower_bell",Heart,.5f);
         }
 
+        // At half life, expose a second, dodgeable tell. Re-lock only at the start of the second tell.
+        private void Reprise(Vector3 target,float now)
+        {
+            echoCast=true;phase=Phase.Call;began=now;nextTell=0;
+            if(watch==0){mark=LastLightPlayer.ForestGround(terrain,mark+direction*5);direction=-direction;}
+            else if(watch==1)mark=LastLightPlayer.ForestGround(terrain,transform.position);
+            else if(watch==2)
+            {
+                direction=Vector3.ProjectOnPlane(target-transform.position,Vector3.up).normalized;
+                mark=LastLightPlayer.ForestGround(terrain,transform.position+direction*2.22f);
+            }
+            else mark=LastLightPlayer.ForestGround(terrain,target);
+            LastLightSfx.PlayAt(watch==0?"glade_wings":watch==2?"glade_pull":"prism_rise",mark,.57f);
+        }
+
         private void Pulse(Vector3 at,float u,float now)
         {
-            bool wind=kind==DuskKind.Wind;
-            float radius=wind ? 1.4f+8.3f*u : kind==DuskKind.Dawn ? 1.45f:1.86f;
+            bool wind=Wave;
+            float radius=wind ? 1.4f+8.3f*(echoCast?1-u:u) : kind==DuskKind.Dawn ? 1.45f:watch==4&&enraged?2.5f:1.86f;
             Vector3 point=kind==DuskKind.Dawn? LastLightPlayer.ForestGround(terrain,mark+direction*(u*5f)):mark;
             if(now>=nextTell)
             {
@@ -286,7 +318,7 @@ namespace LastLight
             if(!touches || !Clear(at))return;
             hit=true;
             float damage=kind==DuskKind.Rune ? 18:kind==DuskKind.Frost ? 14:22;
-            player.TakeDamage(inLight ? damage*.58f:damage);
+            player.TakeDamage((inLight ? damage*.58f:damage)*(1f+.48f*distanceRank));
         }
 
         private void Open(float now,float seconds)
@@ -300,7 +332,7 @@ namespace LastLight
         {
             if(Defeated || !enabled)return;
             exposed=Time.time+3.5f;
-            if(phase==Phase.Call){Open(Time.time,2.25f);LastLightSfx.PlayAt("prism_guard",Heart,.56f);}
+            if(phase==Phase.Call){Open(Time.time,watch==4?3.1f:2.25f);LastLightSfx.PlayAt("prism_guard",Heart,.56f);}
         }
 
         private void Receive(LastLightStrike strike)
@@ -309,7 +341,14 @@ namespace LastLight
             if(strike.chargedLight)Illuminate();
             bool weak=Time.time<exposed || inLight || phase==Phase.Open;
             bool cracked=kind==DuskKind.Rune && strike.hand==Supply.Hammer;
-            health-=strike.DamageAgainst(Surface)*(weak?1.42f:cracked?1:Flier?.79f:.71f);
+            bool sealedGate=watch==4 && enraged && !weak;
+            health-=strike.DamageAgainst(Surface)*(weak?1.42f:cracked?1:sealedGate?.34f:Flier?.79f:.71f);
+            if(watch>=0 && !enraged && health>0 && health<=Life*.5f)
+            {
+                enraged=true;
+                LastLightSfx.PlayAt(watch==4?"enemy_stone_heavy":"tower_bell",Heart,.55f);
+                LastLightSfx.PlayAfter("prism_rise",.21f,.38f,Heart);
+            }
             impact=Time.time+.18f;
             if(health>0)
             {
@@ -368,6 +407,7 @@ namespace LastLight
                 else if(peaceful)fx.PostMotes(body.position,false,11);
                 return;
             }
+            if(enraged && phase==Phase.Watch)fx.PostMotes(Heart,watch==4,watch+47);
             if(phase==Phase.Call)
             {
                 float progress=Mathf.Clamp01((t-began)/Windup);
@@ -379,12 +419,15 @@ namespace LastLight
                 Vector3 target=kind==DuskKind.Dawn ? LastLightPlayer.ForestGround(terrain,mark+direction*(5*u)):mark;
                 fx.PostFlight(Heart,target+Vector3.up*.34f,Mathf.Min(1,u*4),true);
                 fx.PostChord(target+Vector3.up*.4f,hue,u,false);
+                if(watch==5 && echoCast && u<.61f)
+                    fx.Link(mark+Vector3.up*8,mark+Vector3.up*.15f,true);
             }
         }
 
         internal void ResetFight()
         {
             if(Defeated)return;
+            enraged=echoCast=false;
             health=Life;push=Vector3.zero;transform.position=origin;
             phase=Phase.Watch;next=Time.time+1;exposed=impact=nearLightAt=0;
             inLight=false;

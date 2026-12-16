@@ -162,12 +162,10 @@ namespace LastLight
                     return ("两座废塔已点亮", upstairs ? "与床互动休整" : "返回初始瞭望塔",
                         upstairs && towerBedMarker ? towerBedMarker : respawnPoint, upstairs ? "床边" : "初始瞭望塔");
                 }
-                if (GuideHomes(out var journey)) return journey;
-                if (JobReady(5) && patrolRadio) return ("三处归火已亮", "回巡灯电台领取石灯塔",patrolRadio.transform,"巡灯电台");
-                if (shoreAngler && !shoreAngler.RewardClaimed)
-                    return ("初始塔已休整", shoreAngler.Defeated ? "到浅湾取辉光" : "可去浅湾调查游光",
-                        shoreAngler.transform, shoreAngler.Defeated ? "浅湾辉光" : "浅湾游光");
-                return ("初始塔已休整", "可自由探索山谷", null, null);
+                if(Daybreak)return ("长夜已尽","重访山谷",null,null);
+                if(!FinaleReady)return RemainingCommissions();
+                return ("万灯齐明",Dueling?(sunbird.Vulnerable?"露心 · 蓄光反击":sunbird.Intent+" · 留意火纹"):"前往初始塔西北坡",
+                        sunbird ? sunbird.transform : respawnPoint,"烬天 · 火凤凰");
             }
 
             float lakeDistance = lakeGuard ? (transform.position - lakeGuard.transform.position).sqrMagnitude : float.PositiveInfinity;

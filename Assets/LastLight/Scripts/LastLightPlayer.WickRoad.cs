@@ -10,10 +10,14 @@ namespace LastLight
             internal Vector3 at;
             internal LastLightObject node;
             internal float transferAt;
+            internal readonly bool wild;
+            internal readonly bool timber;
+            internal readonly System.Collections.Generic.List<LastLightObject> stock=new System.Collections.Generic.List<LastLightObject>(5);
+            internal string Cargo => timber?"伐木场":"采石场";
             internal Vector3 from;
             internal MeshRenderer[] glass;
             internal MaterialPropertyBlock tint;
-            internal Wick(string key,float x,float z) { id=key; at=new Vector3(x,0,z); }
+            internal Wick(string key,float x,float z) { id=key; at=new Vector3(x,0,z); wild=key.StartsWith("wild-",System.StringComparison.Ordinal); timber=key[key.Length-1]%2==0; }
         }
         private readonly Wick[] wicks = {
             new Wick("west1",1280,1684), new Wick("west2",1246,1708), new Wick("west3",1223,1731),
@@ -21,7 +25,47 @@ namespace LastLight
             new Wick("hill4",1176,1920),
             new Wick("south1",1128,1670), new Wick("south2",1104,1602), new Wick("south3",1092,1534),
             new Wick("south4",1092,1466), new Wick("south5",1158,1410), new Wick("south6",1226,1390),
-            new Wick("south7",1294,1386), new Wick("south8",1362,1386), new Wick("south9",1396,1392)
+            new Wick("south7",1294,1386), new Wick("south8",1362,1386), new Wick("south9",1396,1392),
+            new Wick("wild-0",1285,1785),
+            new Wick("wild-1",1475,1620),
+            new Wick("wild-2",1495,1560),
+            new Wick("wild-3",1420,1510),
+            new Wick("wild-4",1415,1415),
+            new Wick("wild-5",1165,1720),
+            new Wick("wild-6",1170,1795),
+            new Wick("wild-7",1230,1870),
+            new Wick("wild-8",1255,1955),
+            new Wick("wild-9",1660,1820),
+            new Wick("wild-10",975,1735),
+            new Wick("wild-11",955,1665),
+            new Wick("wild-12",890,1650),
+            new Wick("wild-13",1380,1355),
+            new Wick("wild-14",1320,1375),
+            new Wick("wild-15",1220,1180),
+            new Wick("wild-16",1170,1380),
+            new Wick("wild-17",1795,1630),
+            new Wick("wild-18",1880,1685),
+            new Wick("wild-19",1830,1775),
+            new Wick("wild-20",1670,1905),
+            new Wick("wild-21",1000,1910),
+            new Wick("wild-22",935,1870),
+            new Wick("wild-23",795,2015),
+            new Wick("wild-24",1135,2100),
+            new Wick("wild-25",1595,2050),
+            new Wick("wild-26",1635,1965),
+            new Wick("wild-27",1695,2085),
+            new Wick("wild-28",1295,1905),
+            new Wick("wild-29",810,1480),
+            new Wick("wild-30",1880,2010),
+            new Wick("wild-31",2010,1680),
+            new Wick("wild-32",1405,1065),
+            new Wick("wild-33",915,1210),
+            new Wick("wild-34",1785,1665),
+            new Wick("wild-35",1363,1753),
+            new Wick("wild-36",1295,1748),
+            new Wick("wild-37",1315,1634),
+            new Wick("wild-38",1520,1585),
+            new Wick("wild-39",1283,1662),
         };
         private int warmWicks;
         private Material wickCold, wickWarm;
@@ -57,14 +101,54 @@ namespace LastLight
                     wickWarm.SetColor("_EmissionColor",new Color(1,.55f,.17f)*2.6f);
                 }
                 var node=w.node=model.AddComponent<LastLightObject>();
-                node.kind=ObjectKind.Wick; node.label="渡光灯";
+                node.kind=ObjectKind.Wick; node.label=w.wild?w.Cargo+" · 无主灯":"渡光灯";
                 var lamp=AddTowerLight(model.transform,model.GetComponent<Collider>().bounds.center,
                     new Color(.27f,.77f,1f),6f,3f);
                 node.beacon=lamp;
                 lamp.intensity=1.12f;
                 lamp.enabled=true;
                 fieldProps.AddRange(baseProp.GetComponentsInChildren<Renderer>());
+                if(w.wild){PlaceStock(w,ground);continue;}
                 AddFieldNode("road."+w.id,ground+Vector3.right*3.1f,w.id[w.id.Length-1]%2!=0,0);
+            }
+        }
+
+        private void PlaceStock(Wick w,Vector3 ground)
+        {
+            var face=Quaternion.Euler(0,Mathf.Repeat(ground.x*11+ground.z*7,360),0);
+            bool wood=w.timber;
+            ref Material skin=ref (wood?ref fallenWood:ref looseStone);
+            // Half-rings around a clear approach. Each boulder or windfall has its own depletion state.
+            for(int k=0;k<5;k++)
+            {
+                for(int pass=0;pass<10;pass++)
+                {
+                    float angle=(k-2)*43f+pass*101f;
+                    float reach=(k%2==0?3.05f:4.02f)+pass*.31f;
+                    var at=ground+face*Quaternion.Euler(0,angle,0)*Vector3.forward*reach;
+                    if(!Walkable(patrolTerrain,at,out var floor)||floor.y<64.1f||Mathf.Abs(floor.y-ground.y)>1.6f)continue;
+                    bool overlap=false;
+                    foreach(var found in w.stock)
+                        if((floor-found.transform.position).sqrMagnitude<(wood?5f:3.1f)){overlap=true;break;}
+                    if(overlap || Physics.CheckSphere(floor+Vector3.up, .84f,~0,QueryTriggerInteraction.Ignore))continue;
+                    float diameter=wood ? 2.04f+.18f*(k%3) : k==2?2.48f:1.38f+.22f*(k%3);
+                    var place=PlaceProp(patrolRoot,wood?"堆场原木":"石场矿岩",patrolRoot.InverseTransformPoint(floor),
+                        wood?"LastLightGathering/FallenWood/":"LastLightGathering/LooseStone/",
+                        new Vector2(diameter,wood?1.05f:diameter*.82f),ref skin);
+                    if(!place)break;
+                    var local=floor-patrolTerrain.transform.position;
+                    var map=patrolTerrain.terrainData;
+                    var normal=map.GetInterpolatedNormal(local.x/map.size.x,local.z/map.size.z);
+                    place.transform.rotation=Quaternion.FromToRotation(Vector3.up,normal)*face*Quaternion.Euler(0,wood?angle+5:angle*7,0);
+                    place.transform.position-=normal*(wood?.07f:.17f);
+                    var node=place.AddComponent<LastLightObject>();
+                    node.label=place.name;
+                    node.kind=wood?ObjectKind.HarvestWood:ObjectKind.HarvestStone;
+                    node.ProgressId="stock."+w.id+"."+k;
+                    w.stock.Add(node);
+                    fieldProps.AddRange(place.GetComponentsInChildren<Renderer>());
+                    break;
+                }
             }
         }
 
@@ -174,7 +258,7 @@ namespace LastLight
                 guide=(title,h.cache.completed?"点亮院前归火":"取走守灯人的灯材",local.transform,h.name);
                 return true;
             }
-            int start=stop==0?0:stop==1?3:7, end=stop==0?3:stop==1?7:wicks.Length;
+            int start=stop==0?0:stop==1?3:7, end=stop==0?3:stop==1?7:16;
             bool viaWest=stop!=0 && (havens[0].at-transform.position).sqrMagnitude>85f*85f
                 && transform.position.x>1215 && transform.position.z>1510 && transform.position.z<1800;
             if(viaWest && (transform.position-ClearAreaCenter).sqrMagnitude<100f)

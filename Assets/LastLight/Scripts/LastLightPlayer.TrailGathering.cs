@@ -81,7 +81,7 @@ namespace LastLight
         }
 
         internal string TrailSupplyHint => trailSupply && trailSupply.completed ? "补给灯 · 恢复光能"
-            : $"木 {Inventory.Count(Supply.Wood, false)}/{RepairWood}　石 {Inventory.Count(Supply.Stone, false)}/{RepairStone}　碎片 {Inventory.Count(Supply.GlowShard, false)}/{RepairGlow}";
+            : $"木 {Inventory.Stock(Supply.Wood)}/{RepairWood}　石 {Inventory.Stock(Supply.Stone)}/{RepairStone}　碎片 {Inventory.Stock(Supply.GlowShard)}/{RepairGlow}";
 
         private void IgniteTrailSupply(bool restored = false)
         {

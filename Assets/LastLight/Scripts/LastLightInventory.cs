@@ -20,11 +20,43 @@ namespace LastLight
         }
 
         private readonly Slot[] slots;
-        internal int Selected { get; private set; }
+        // The debug palette never replaces saved items. Quests and loot still use the real bag.
+        private Slot[] palette;
+        private int paletteSelection;
+        private bool showingStorage;
+        internal bool Unlimited => palette != null;
+        internal bool UsingPalette => Unlimited && !showingStorage;
+        private Slot[] VisibleSlots => UsingPalette ? palette : slots;
+        internal int SavedSelection { get; private set; }
+        internal int Selected => UsingPalette ? paletteSelection : SavedSelection;
         internal int Version { get; private set; }
-        internal Slot this[int index] => slots[index];
-        internal Supply MainHand => slots[Selected].Item;
-        internal Supply Offhand => slots[OffhandIndex].Item;
+        internal Slot this[int index] => VisibleSlots[index];
+        internal Supply MainHand => this[Selected].Item;
+        internal Supply Offhand => this[OffhandIndex].Item;
+
+        internal void SetDebugPalette(bool active)
+        {
+            if (Unlimited == active) return;
+            palette = null;
+            if (active)
+            {
+                palette = new Slot[SlotCount];
+                var tools = new[] { Supply.Lantern, Supply.Axe, Supply.Hammer, Supply.CampfireKit,
+                    Supply.HangingLampKit, Supply.BeaconKit, Supply.Wood, Supply.Stone, Supply.GlowShard };
+                for (int i = 0; i < tools.Length; i++) palette[i] = new Slot { Item = tools[i], Count = 1 };
+                paletteSelection = 0;
+            }
+            Version++;
+        }
+
+        internal void ShowStoredItems(bool open)
+        {
+            if (showingStorage == open) return;
+            showingStorage = open;
+            if (Unlimited) Version++;
+        }
+
+        internal string Stock(Supply item) => Unlimited ? "∞" : Count(item, false).ToString();
 
         internal LastLightInventory(int size)
         {
@@ -55,7 +87,7 @@ namespace LastLight
         internal void RestoreSlots(Slot[] saved, int selected = 0)
         {
             Array.Copy(saved, slots, slots.Length);
-            Selected = selected;
+            SavedSelection = selected;
             Version++;
         }
 
@@ -63,7 +95,8 @@ namespace LastLight
         {
             int next = (index + HotbarSize) % HotbarSize;
             if (Selected == next) return;
-            Selected = next;
+            if (UsingPalette) paletteSelection = next;
+            else SavedSelection = next;
             Version++;
         }
 
@@ -126,8 +159,9 @@ namespace LastLight
             destinationInventory = destinationInventory ?? this;
             bool sameInventory = destinationInventory == this;
             if ((sameInventory && from == to) || slots[from].Item == Supply.Empty || requested <= 0) return 0;
-            ref Slot source = ref slots[from];
-            ref Slot destination = ref destinationInventory.slots[to];
+            if (!sameInventory && (UsingPalette || destinationInventory.UsingPalette)) return 0;
+            ref Slot source = ref VisibleSlots[from];
+            ref Slot destination = ref destinationInventory.VisibleSlots[to];
             int amount = Math.Min(requested, source.Count);
             if (destination.Item != Supply.Empty && source.Item != destination.Item)
             {
@@ -166,7 +200,7 @@ namespace LastLight
             Slot[] original = CaptureSlots();
             int version = Version;
             if (!TrySpend(wood, stone, glow)) return false;
-            if (TryAdd(output, 1)) return true;
+            if (Unlimited || TryAdd(output, 1)) return true;
 
             Array.Copy(original, slots, slots.Length);
             Version = version;
@@ -175,6 +209,7 @@ namespace LastLight
 
         internal bool ConsumeSelected(Supply item)
         {
+            if (UsingPalette) return item != Supply.Empty && MainHand == item;
             ref Slot slot = ref slots[Selected];
             if (slot.Item != item || slot.Count < 1) return false;
             if (--slot.Count == 0) slot = default;
@@ -184,7 +219,9 @@ namespace LastLight
 
         internal bool TrySpend(int wood, int stone, int glow = 0)
         {
-            if (wood < 0 || stone < 0 || glow < 0 || Count(Supply.Wood, false) < wood
+            if (wood < 0 || stone < 0 || glow < 0) return false;
+            if (Unlimited) return true;
+            if (Count(Supply.Wood, false) < wood
                 || Count(Supply.Stone, false) < stone || Count(Supply.GlowShard, false) < glow) return false;
             Spend(Supply.Wood, wood);
             Spend(Supply.Stone, stone);
@@ -213,9 +250,12 @@ namespace LastLight
         internal const int MotionBlurIndex = 7;
         internal const int CompassIndex = 8;
         internal const int MusicIndex = 9;
-        internal const int Count = 10;
+        internal const int DebugIndex = 10;
+        internal const int Count = 11;
+        internal static bool IsToggle(int index) =>
+            index == MotionBlurIndex || index == CompassIndex || index == DebugIndex;
         internal const float MaxGuiScale = 1.10f;
-        internal readonly string[] Labels = { "视角灵敏度", "准星大小", "主音量", "画质等级", "步行摇晃", "手提灯亮度", "界面大小", "动态模糊", "任务罗盘", "配乐音量" };
+        internal readonly string[] Labels = { "视角灵敏度", "准星大小", "主音量", "画质等级", "步行摇晃", "手提灯亮度", "界面大小", "动态模糊", "任务罗盘", "配乐音量", "调试模式" };
         private readonly float[] values = new float[Count];
         internal float Music => values[MusicIndex];
         internal float Look => values[0];
@@ -229,9 +269,9 @@ namespace LastLight
 
         internal LastLightOptions()
         {
-            float[] defaults = { 1f, 22f, 1f, QualitySettings.GetQualityLevel(), 0.65f, 1f, 1f, 0f, 1f, .8f };
+            float[] defaults = { 1f, 22f, 1f, QualitySettings.GetQualityLevel(), 0.65f, 1f, 1f, 0f, 1f, .8f, 0f };
             for (int index = 0; index < values.Length; index++)
-                Set(index, PlayerPrefs.GetFloat(Prefix + index, defaults[index]), false);
+                Set(index, index == DebugIndex ? 0f : PlayerPrefs.GetFloat(Prefix + index, defaults[index]), false);
         }
 
         internal float Min(int index)
@@ -256,7 +296,7 @@ namespace LastLight
                 default: return 1f;
             }
         }
-        internal float Step(int index) => index == 1 || index == 3 || index == MotionBlurIndex || index == CompassIndex ? 1f : 0.05f;
+        internal float Step(int index) => index == 1 || index == 3 || IsToggle(index) ? 1f : 0.05f;
         internal string Display(int index)
         {
             if (index == 3)
@@ -267,8 +307,7 @@ namespace LastLight
                 int known = Array.IndexOf(english, name);
                 return known >= 0 ? chinese[known] : name;
             }
-            if (index == CompassIndex) return Compass ? "开" : "关";
-            if (index == MotionBlurIndex) return MotionBlur ? "开" : "关";
+            if (IsToggle(index)) return values[index] > 0f ? "开" : "关";
             if (index == 1) return values[index].ToString("0");
             return Mathf.RoundToInt(values[index] * 100) + "%";
         }
@@ -280,7 +319,7 @@ namespace LastLight
             if (index == 2) AudioListener.volume = values[index];
             if (index == 3 && QualitySettings.GetQualityLevel() != (int)values[index])
                 QualitySettings.SetQualityLevel((int)values[index], true);
-            if (save) PlayerPrefs.SetFloat(Prefix + index, values[index]);
+            if (save && index != DebugIndex) PlayerPrefs.SetFloat(Prefix + index, values[index]);
         }
     }
 }

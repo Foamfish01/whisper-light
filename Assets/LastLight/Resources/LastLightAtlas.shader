@@ -29,7 +29,9 @@ Shader "Hidden/LastLight/StarChart"
             sampler2D _TerrainHeights,_Cover,_Trees,_BuiltLightMap,_PatrolClearMap;
             float4 _TerrainBounds,_TerrainAltitude,_View,_Page,_Dial;
             float4 _Holes[20];
-            int _HoleCount;
+            int _HoleCount, _DiscCount;
+            float _Daylight;
+            float4 _Discs[6];
 
             float randAt(float2 p)
             {
@@ -67,9 +69,12 @@ Shader "Hidden/LastLight/StarChart"
                 float2 off=worldXZ-_Page.xy;
                 float radius=length(off);
                 float edge=(radius-_Page.z)/mpp;
-                float surveyed=step(.001,_Page.z)*step(0,min(min(uv.x,uv.y),min(1-uv.x,1-uv.y)))*(1-smoothstep(-.6,.6,edge));
+                float inside=step(0,min(min(uv.x,uv.y),min(1-uv.x,1-uv.y)));
+                float surveyed=0;
+                [loop]for(int j=0;j<_DiscCount;j++)
+                    surveyed=max(surveyed,1-smoothstep(-.6,.6,(length(worldXZ-_Discs[j].xy)-_Discs[j].z)/mpp));
                 float grain=randAt(i.pos.xy);
-                float2 chartUV=off/_Dial.y;
+                float2 chartUV=worldXZ/_Dial.y;
                 float grid=max(ruling(chartUV.x,.94),ruling(chartUV.y,.94));
                 float2 fine=chartUV*5;
                 float wire=max(ruling(fine.x,.75),ruling(fine.y,.75));
@@ -78,16 +83,6 @@ Shader "Hidden/LastLight/StarChart"
                 float3 blank=ink+float3(.05,.095,.106)*(1-length(q))+.013*wire+.022*grid;
                 float r=length(pixels);
                 float a=atan2(pixels.y,pixels.x+.00001);
-                if(_Page.z<.001)
-                {
-                    float fineRing=lineAt(r-150,1.1)+lineAt(r-155,.87)+lineAt(r-110,.86)+lineAt(r-42,1.1);
-                    float bearings=ruling(a*11.459156,.95)*smoothstep(136,149,r)*step(r,150);
-                    float rays=ruling(a*2.54648,.92)*smoothstep(48,91,r)*(1-smoothstep(128,170,r));
-                    float tip=pow(abs(cos(4*a)),14)*smoothstep(49,67,r)*(1-smoothstep(71,129,r));
-                    blank+=brass*(fineRing*.24+bearings*.52+rays*.17+tip*.13);
-                }
-
-                // No contour, texture or surface colour is mixed through unexplored fog.
                 float wet=max(tex2D(_BuiltLightMap,uv).r,tex2D(_PatrolClearMap,uv).r);
                 [loop]for(int k=0;k<_HoleCount;k++)
                 {
@@ -96,7 +91,7 @@ Shader "Hidden/LastLight/StarChart"
                     float u=dot(d,d)/max(.001,h.z*h.z);
                     wet=max(wet,h.w*(1-smoothstep(.28,1,u)));
                 }
-                float2 vapor=(worldXZ-_Page.xy)/max(12.,_View.z*.126);
+                float2 vapor=worldXZ/max(12.,_View.z*.126);
                 vapor.y*=1.56;
                 float t=_Dial.x*.016;
                 float wisps=clouds(vapor+float2(t,.3*t));
@@ -105,6 +100,7 @@ Shader "Hidden/LastLight/StarChart"
                 float fogInk=ruling(v*9,.86)*.036;
                 float3 cloud=lerp(float3(.079,.159,.216),float3(.333,.463,.509),smoothstep(.14,.88,v));
                 cloud+=float3(.056,.064,.072)*smoothstep(.58,.84,curl)+fogInk;
+                wet=max(wet,_Daylight);
                 float reveal=smoothstep(.20,.54,wet+(curl-.5)*.22);
                 float shoreline=lineAt(wet+(curl-.5)*.22-.37,.16);
                 float y=heightAt(uv);
@@ -134,12 +130,14 @@ Shader "Hidden/LastLight/StarChart"
                 float3 lake=lerp(float3(.052,.216,.31),float3(.15,.48,.54),saturate(1+h*.115));
                 lake+=.105*ruling(h*.41,.87);
                 land=lerp(lake,land,smoothstep(-.15,.25,h))+.26*lineAt(h,.65);
-                float3 c=lerp(cloud,land,reveal)+brass*shoreline*.26;
+                // Bought sheets show a muted relief under fog. Independently cleared land is always legible.
+                float3 mistRelief=lerp(cloud,land*float3(.75,.86,1.0),.50);
+                float3 c=lerp(mistRelief,land,reveal)+brass*shoreline*.26;
                 c+=grid*.056+wire*.012;
-                c=lerp(blank,c,surveyed);
-                if(_Page.z>.001)
+                c=lerp(blank,c,inside*max(surveyed,smoothstep(.04,.20,wet)));
+                if(_Page.z>.001 && _Page.w>.001)
                 {
-                    c+=brass*(lineAt(edge,1.85)*.66+lineAt(edge+5,.95)*.29);
+                    c+=brass*_Page.w*(lineAt(edge,1.85)*.66+lineAt(edge+5,.95)*.29);
                     c+=brass*exp(-abs(edge)*.062)*_Page.w*.36;
                 }
                 c*=1-.39*smoothstep(.17,.77,length(q));

@@ -116,22 +116,32 @@ namespace LastLight
             boundLight = null;
             ResetWindowEvening();
             RestAtBed();
-            if (BothTowersLit) restedAfterTowers = true;
+            if (BothTowersLit && !restedAfterTowers)
+            {
+                restedAfterTowers=true;
+                TrackMainJourney();
+                if(FinaleReady)SummonSunbird();
+            }
+            RefreshGathering();
+            SaveProgress(true);
+        }
+
+        private void RefreshGathering()
+        {
             foreach (var node in progressNodes)
                 if (node.kind == ObjectKind.HarvestWood || node.kind == ObjectKind.HarvestStone) node.RestoreGathering(0);
-            SaveProgress(true);
         }
 
         internal void RestAtBed()
         {
-            Health = 100f;
+            Health = MaxHealth;
             RefillLightEnergy();
             sprintSeconds = SprintDuration;
         }
 
         public bool TakeDamage(float amount)
         {
-            if (paused || !(amount > 0f) || Time.time < nextDamageAt) return false;
+            if (DebugMode || paused || !(amount > 0f) || Time.time < nextDamageAt) return false;
             if (AbsorbWithLightShield()) return false;
             ApplyDamage(amount);
             return true;
@@ -139,6 +149,7 @@ namespace LastLight
 
         private void ApplyDamage(float amount)
         {
+            if (DebugMode || SeeingDawn) return;
             ReportPlayerHurt(amount);
             Health -= amount;
             if (Health <= 0f) BeginPassage(true);
@@ -147,6 +158,7 @@ namespace LastLight
 
         private void Respawn()
         {
+            ResetFlight();
             controller.enabled = false;
             if (returningToLight) LandAtNearestLight();
             else if (boundLight && FindLightLanding(boundLight,out var spawn,out var look))

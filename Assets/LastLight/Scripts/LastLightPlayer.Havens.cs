@@ -144,6 +144,12 @@ namespace LastLight
             if (!source || !homeBed) return false;
             destinations.Clear();
             if (source!=homeBed) destinations.Add(homeBed);
+            foreach(var s in posts)if(s.bed)
+            {
+                if(s.bed==source)ReachPost(s);
+                else if(s.visited)destinations.Add(s.bed);
+            }
+            foreach(var s in watchSites)if(s.brazier.completed && s.brazier!=source)destinations.Add(s.brazier);
             foreach (var h in havens) if(h.Lit && h.seat!=source) destinations.Add(h.seat);
             foreach (var lamp in builtLights)
                 if (lamp.state.item==Supply.BeaconKit && lamp.root && lamp.root!=source.gameObject)
@@ -158,6 +164,21 @@ namespace LastLight
             facing=respawnPoint.rotation;
             if (!source) return false;
             if (source==homeBed) return Fits(position);
+            if(source.kind==ObjectKind.Bed)foreach(var s in posts)
+            {
+                if(s.bed!=source || !s.visited)continue;
+                if(!s.room.gameObject.activeSelf){s.room.gameObject.SetActive(true);Physics.SyncTransforms();}
+                position=s.spawn.position;
+                facing=s.spawn.rotation;
+                return Fits(position);
+            }
+            if(source.kind==ObjectKind.PatrolBrazier)
+            {
+                var court=FindPatrol(source);
+                if(court?.court==null || !source.completed || !TryArrival(court,out position))return false;
+                facing=Quaternion.LookRotation(-court.court.forward);
+                return true;
+            }
             var anchor=source.transform.position;
             float radius=2.15f;
             if (source==forestTowerBeacon || source==lakeBeacon)
@@ -189,6 +210,7 @@ namespace LastLight
             if (point==homeBed) { UseTowerBed(); return true; }
             if (!FindLightLanding(point,out _,out _)) return false;
             boundLight=point;
+            if(point.kind==ObjectKind.Bed)RefreshGathering();
             RestAtBed();
             RequestProgressSave();
             LastLightSfx.Play("prism_link",.56f);
@@ -199,6 +221,7 @@ namespace LastLight
         internal bool TravelLight(LastLightObject point)
         {
             if (!point || !destinations.Contains(point) || !FindLightLanding(point,out var at,out var facing)) return false;
+            ResetFlight();
             CancelLanternCharge();
             controller.enabled=false;
             transform.SetPositionAndRotation(at,facing);
@@ -209,6 +232,7 @@ namespace LastLight
             crossedAt=Time.time;
             nextDamageAt=Time.time+.9f;
             nextPatrolCheck=nextVisibility=nextEcologyRefresh=0;
+            TickWatchfires();
             LastLightSfx.Play("prism_cross",.62f);
             return true;
         }
@@ -216,12 +240,16 @@ namespace LastLight
         private string BoundKey()
         {
             if (!boundLight) return "";
+            foreach(var s in posts)if(boundLight==s.bed)return s.id;
+            foreach(var s in watchSites)if(s.brazier==boundLight)return s.id;
             foreach(var h in havens) if(h.seat==boundLight) return h.id;
             return "";
         }
         private void RestoreBinding(string key)
         {
             boundLight=null;
+            foreach(var s in posts)if(key==s.id && s.visited)boundLight=s.bed;
+            foreach(var s in watchSites)if(s.brazier.completed && s.id==key)boundLight=s.brazier;
             foreach(var h in havens) if(h.Lit && h.id==key) boundLight=h.seat;
             foreach(var lamp in builtLights)
                 if(lamp.state.item==Supply.BeaconKit && lamp.state.bound)

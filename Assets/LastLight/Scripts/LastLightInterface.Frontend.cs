@@ -179,7 +179,7 @@ namespace LastLight
                 if (!player.AtWorkshop(WorkshopSource)) { Show(Page.Play); return; }
                 bool crafted = player.CraftLamp(index);
                 if (crafted) LastLightSfx.Play("craft", .62f);
-                menuStatus = crafted ? (index == LastLightPlayer.LampRecipes.Length
+                menuStatus = crafted && player.DebugMode ? "调试模式 · 无限供应" : crafted ? (index == LastLightPlayer.LampRecipes.Length
                     ? "辉光已放入背包" : "灯具已放入背包")
                     : index == LastLightPlayer.LampRecipes.Length && !player.GlowCraftUnlocked
                         ? "解除林路结界后可凝炼辉光" : "材料不足或背包已满";
@@ -219,7 +219,7 @@ namespace LastLight
             {
                 for (int i = 0; i < d.CraftButtons.Length; i++) Emphasize(d.CraftButtons[i], focus == i);
                 for (int j=0;j<3;j++)
-                    d.WorkshopStock[j].text = "持有 " + inventory.Count(LastLightPlayer.SheetCurrency((j+1)%3),false);
+                    d.WorkshopStock[j].text = "持有 " + inventory.Stock(LastLightPlayer.SheetCurrency((j+1)%3));
                 d.CraftStatus.text = menuStatus;
             }
         }

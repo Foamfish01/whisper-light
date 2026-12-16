@@ -145,7 +145,7 @@ namespace LastLight
         }
 
         internal string PierRepairHint => pierDeck && pierDeck.activeSelf ? "栈桥已修好 · 两岸相通"
-            : $"木 {Inventory.Count(Supply.Wood, false)}/{PierWood}　石 {Inventory.Count(Supply.Stone, false)}/{PierStone}";
+            : $"木 {Inventory.Stock(Supply.Wood)}/{PierWood}　石 {Inventory.Stock(Supply.Stone)}/{PierStone}";
 
         private void RestoreShorePier()
         {

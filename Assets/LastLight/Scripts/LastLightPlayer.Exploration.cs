@@ -20,17 +20,20 @@ namespace LastLight
             internal LastLightShellback shell;
             internal LastLightTideKeeper tide;
             internal DuskKind species;
+            internal WatchCourt court;
+            internal int lodge=-1;
+            internal WatchCourt mill;
             internal LastLightDuskGuardian spirit;
             internal bool Defeated => radius <= 0f || wisp && wisp.Defeated || shell && shell.Defeated || tide && tide.Defeated || spirit && spirit.Defeated;
             internal float DefeatedAt => wisp ? wisp.DefeatedAt : shell ? shell.DefeatedAt : tide ? tide.DefeatedAt : spirit ? spirit.DefeatedAt : -100f;
 
             internal PatrolSite(string id, string name, float x, float z, float radius,
-                int theme, int wood, int stone, int glow, bool armored = false, bool fire = false, DuskKind species = DuskKind.None)
+                int theme, int wood, int stone, int glow, bool armored = false, bool fire = false, DuskKind species = DuskKind.None, WatchCourt court = null)
             {
                 this.id = id; this.name = name;
                 roaming=id.StartsWith("roam-",System.StringComparison.Ordinal); preferred = new Vector3(x, 0f, z);
                 this.radius = radius; this.theme = theme; this.wood = wood; this.stone = stone;
-                this.glow = glow; this.armored = armored; this.fire = fire; this.species=species;
+                this.glow = glow; this.armored = armored; this.fire = fire; this.species=species; this.court=court;
             }
         }
 
@@ -77,6 +80,36 @@ namespace LastLight
             new PatrolSite("frost-copse","沉蓝林",1080,1655,13,1,3,1,3,false,false,DuskKind.Frost),
             new PatrolSite("frost-rise","雾凇台",1500,1505,12,1,3,2,2,false,false,DuskKind.Frost),
             new PatrolSite("rune-stairs","北岭碎阶",1185,1925,12,2,3,3,2,false,false,DuskKind.Rune),
+            // Append-only IDs. The requested position is the base of the building, not the chest.
+            new PatrolSite("watch-antler","鹿角树屋",1495,1590,19,1,6,2,4,false,true,DuskKind.Dawn,
+                new WatchCourt(0,"Antler",13,9.6f,168,2,"赤翎巡林者","避开折返焰痕")),
+            new PatrolSite("watch-cloister","落星回廊",1160,1285,25,2,2,6,5,false,true,DuskKind.Wind,
+                new WatchCourt(1,"Cloister",12,12,0,7,"回廊风主","留意回卷的风环")),
+            new PatrolSite("watch-hearth","苔灯木舍",1185,1770,19,1,5,2,4,false,true,DuskKind.Rune,
+                new WatchCourt(2,"Hearth",16,10.6f,0,1,"负灯岩翁","石拳落下后再躲一次")),
+            new PatrolSite("watch-chantry","雾钟堂",950,1845,23,2,2,5,5,false,true,DuskKind.Frost,
+                new WatchCourt(3,"Chantry",22,11,180,6,"寒钟司祭","霜圈会再追一次")),
+            new PatrolSite("watch-lintel","守夜石门",1825,1620,20,2,2,6,4,false,true,DuskKind.Rune,
+                new WatchCourt(4,"Lintel",11,8,0,4,"金锁门卫","石拳蓄力时破甲")),
+            new PatrolSite("watch-azure","苍晶塔",1805,1880,24,0,3,4,6,false,true,DuskKind.Wind,
+                new WatchCourt(5,"Azure",21,13,0,1,"青穹翼王","跃过风环再躲落雷")),
+            new PatrolSite("stock-0","西岭护灯场",915,1615,14,1,4,4,3,false,true,DuskKind.Rune),
+            new PatrolSite("stock-1","南岬护灯场",1260,1055,14,2,4,4,3,false,true,DuskKind.Frost),
+            new PatrolSite("stock-2","东川护灯场",1850,1585,14,1,4,4,3,false,true,DuskKind.Dawn),
+            new PatrolSite("stock-3","北松护灯场",1750,1940,14,2,4,4,3,false,true,DuskKind.Wind),
+            new PatrolSite("stock-4","白露护灯场",1180,1975,14,1,4,4,3,false,true,DuskKind.Rune),
+            new PatrolSite("stock-5","云顶护灯场",765,2005,14,2,4,4,3,false,true,DuskKind.Frost),
+            new PatrolSite("lodge-0","北坡伐木棚",1260,1880,16,1,5,2,3,false,true,DuskKind.Rune) { lodge=0 },
+            new PatrolSite("lodge-1","东滩石关",1745,1800,16,2,2,5,3,false,true,DuskKind.Frost) { lodge=4 },
+            new PatrolSite("lodge-2","盐路猎舍",1120,1335,16,1,5,2,3,false,true,DuskKind.Dawn) { lodge=2 },
+            new PatrolSite("lodge-3","南溪树屋",1375,1415,16,2,2,5,3,false,true,DuskKind.Wind) { lodge=1 },
+            new PatrolSite("lodge-4","杉间木场",1135,1695,16,1,5,2,3,false,true,DuskKind.Rune) { lodge=0 },
+            new PatrolSite("lodge-5","断岭石关",1040,1885,16,2,2,5,3,false,true,DuskKind.Frost) { lodge=4 },
+            new PatrolSite("lodge-6","落潮石棚",1435,1355,16,1,5,2,3,false,true,DuskKind.Dawn) { lodge=0 },
+            new PatrolSite("lodge-7","雪线猎舍",1620,2035,16,2,2,5,3,false,true,DuskKind.Wind) { lodge=2 },
+            new PatrolSite("lodge-8","赤峡树屋",890,1355,16,1,5,2,3,false,true,DuskKind.Rune) { lodge=1 },
+            new PatrolSite("lodge-9","雁回木场",1035,2060,16,2,2,5,3,false,true,DuskKind.Frost) { lodge=0 },
+            new PatrolSite("lodge-10","天脊石关",1595,2150,16,1,5,2,3,false,true,DuskKind.Dawn) { lodge=4 },
         };
 
         private const int PatrolMaskSize = 1024;
@@ -93,6 +126,7 @@ namespace LastLight
         {
             if (!TowerStorageAvailable() || !Terrain.activeTerrain) return;
             patrolTerrain = Terrain.activeTerrain;
+            var grove=patrolTerrain.terrainData.treeInstances;
             var wisp = Resources.Load<GameObject>("LastLightEncounters/WispSoul/model");
             const string shellPath = "LastLightEncounters/Shellback/";
             var shell = Resources.Load<GameObject>(shellPath + "model");
@@ -104,7 +138,21 @@ namespace LastLight
             foreach (var site in patrols)
             {
                 Vector3 center, toward;
-                if (IsWindowPatrol(site) || site.roaming)
+                if(site.lodge>=0)
+                {
+                    // Keep outworks out of the story circuit and its job numbers.
+                    bool cabin=site.lodge==0;
+                    site.mill=new WatchCourt(-1,"",cabin?6f:site.lodge==4?9f:11f,cabin?7f:9f,site.lodge==1?168:0,0,"","");
+                    site.court=site.mill;
+                    bool located=LocateCourt(site,grove,out center,out toward);
+                    site.court=null;
+                    if(!located){Debug.LogWarning("野外工场缺少空地 "+site.name);continue;}
+                }
+                else if (site.court!=null)
+                {
+                    if(!LocateCourt(site,grove,out center,out toward)) { Debug.LogWarning("无法安放地标 "+site.name); continue; }
+                }
+                else if (IsWindowPatrol(site) || site.roaming)
                 {
                     if (!Walkable(patrolTerrain,site.preferred,out center)) continue;
                     toward = site==BellCamp ? new Vector3(.58f,0,.815f).normalized : Vector3.right;
@@ -143,6 +191,7 @@ namespace LastLight
                     if (site.species!=DuskKind.None)
                     {
                         site.spirit=guard.AddComponent<LastLightDuskGuardian>();
+                        if(site.court!=null) site.spirit.AssignWatch(site.court.index,site.court.title,site.court.hint);
                         site.spirit.Initialize(this,patrolTerrain,site.species);
                         guard.name=site.name+" · "+site.spirit.Title;
                     }
@@ -192,6 +241,7 @@ namespace LastLight
                     if (IsWindowPatrol(site)) continue; // Dedicated mail and clock props are placed after the roads.
                     if (site.fire) PlacePatrolBrazier(root, site, SupportedPatrolPoint(
                         center + side * 3.05f, center + side * 2.10f));
+                    if (site.court!=null || site.mill!=null) continue;
                     AddPatrolLandmark(root, site, SupportedPatrolPoint(
                         center - side * 3.45f - toward * 1.9f, center - side * 2.45f - toward * 1.28f));
                     if (Walkable(patrolTerrain, center - toward * 4.70f + side * 2.85f, out Vector3 supply))
@@ -265,9 +315,9 @@ namespace LastLight
             site.brazier = prop.AddComponent<LastLightObject>();
             site.brazier.kind = ObjectKind.PatrolBrazier;
             site.brazier.label = site.name + "火盆";
-            site.brazier.beacon = AddTowerLight(prop.transform, BrazierFirePosition(prop), new Color(1f, .68f, .38f), 10f, 10f, 6.2f);
+            site.brazier.beacon = AddTowerLight(prop.transform, BrazierFirePosition(prop), new Color(1f, .68f, .38f), site.court==null?10f:6.8f, 10f, 6.2f);
             var flame = site.brazier.beacon.gameObject.AddComponent<LastLightTowerFlame>();
-            flame.Initialize(site.brazier.beacon, 1.65f);
+            flame.Initialize(site.brazier.beacon, site.court==null?1.65f:.63f);
         }
 
         private void TickExploration()
@@ -275,6 +325,8 @@ namespace LastLight
             if (!patrolRoot || Time.unscaledTime < nextPatrolCheck) return;
             nextPatrolCheck = Time.unscaledTime + .30f;
             RefreshFieldProps();
+            TickWatchfires();
+            TickPosts();
             TickDusk();
             bool update = false;
             foreach (var site in patrols)
@@ -290,7 +342,7 @@ namespace LastLight
                 }
                 update = true;
             }
-            if (update) RebuildPatrolClear();
+            if (update) { RebuildPatrolClear(); RequestProgressSave(); }
         }
 
         internal void GetPatrolVolumes(Vector3 camera, Vector4[] volumes, float[] strengths)
@@ -337,7 +389,7 @@ namespace LastLight
             float perX = size.x / PatrolMaskSize, perZ = size.z / PatrolMaskSize;
             foreach (var site in patrols)
             {
-                if (!site.cleared || site.radius <= 0) continue;
+                if (site.radius<=0 || !site.chest || (!site.cleared && !site.Defeated)) continue;
                 Paint(site.center,site.radius*1.24f);
             }
             foreach(var spot in groveClear)Paint(spot,GroveRadius*1.33f);

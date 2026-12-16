@@ -5,7 +5,8 @@ namespace LastLight
     internal sealed class LastLightForestBoss : MonoBehaviour
     {
         private enum Phase { Idle, Windup, Charge, ClawWindup, ClawSwing, AirWindup, Airborne, Recover }
-        private const float MaxHealth = 156f;
+        private float distanceRank;
+        private float MaxHealth => Mathf.Round((310f)*(1f+.92f*distanceRank));
         private const float FlightTime = 1.16f;
         private const float LandingRadius = 2.15f;
         private const float WindupTime = 1.05f;
@@ -40,7 +41,7 @@ namespace LastLight
 
         internal void Initialize(LastLightPlayer owner, Terrain ground, GameObject model, string asset)
         {
-            player = owner;
+            player = owner; distanceRank=owner.DistanceRank(transform.position);
             terrain = ground;
             home = transform.position;
             homeRotation = transform.rotation;
@@ -156,7 +157,7 @@ namespace LastLight
                     phaseEnds = now + .29f;
                     if (toward.magnitude <= 2.8f && Mathf.Abs(target.y - transform.position.y - 1f) < 1.35f
                         && Vector3.Dot(toward.normalized, transform.forward) > .43f && CanSee(target))
-                        player.TakeDamage(20f);
+                        player.TakeDamage((20f)*(1f+.48f*distanceRank));
                     if (!engaged) return;
                     LastLightSfx.PlayAt("swing_heavy", transform.position + transform.forward, .68f);
                     LastLightWorldParticles.Burst(impact, transform.position + transform.forward + Vector3.up * 1.1f,
@@ -238,7 +239,7 @@ namespace LastLight
             Vector3 delta = target - landingPoint;
             if (new Vector2(delta.x, delta.z).magnitude <= LandingRadius && delta.y < 2.22f
                 && delta.y > -.3f && CanSee(target))
-                player.TakeDamage(34f);
+                player.TakeDamage((34f)*(1f+.48f*distanceRank));
             if (engaged) Recover(now, 1.72f);
         }
 
@@ -312,7 +313,7 @@ namespace LastLight
             }
             if (blocker)
             {
-                if (charge && blocker.IsChildOf(player.transform)) player.TakeDamage(27f);
+                if (charge && blocker.IsChildOf(player.transform)) player.TakeDamage((27f)*(1f+.48f*distanceRank));
                 return false;
             }
 

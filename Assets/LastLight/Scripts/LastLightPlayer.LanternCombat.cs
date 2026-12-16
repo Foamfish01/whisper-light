@@ -125,6 +125,7 @@ namespace LastLight
 
         private void SpendLanternEnergy(float amount)
         {
+            if (DebugMode) return;
             LightEnergy -= amount;
             RechargePerSecond = rechargeUntil = 0f;
             lightRecoveryAt = Time.time + 1.5f;
@@ -228,12 +229,14 @@ namespace LastLight
             bool crossing = Time.time - crossedAt < .65f;
             bool drawRelay = ShowRelay;
             bool window = ShowWindowMagic;
-            if (prism == null && !drawGrove && !duskVisible && !window && !drawRelay && !crossing && !guarding && age > .74f + shotFlight && charge <= 0f && activeGlows == 0) return;
+            if (prism == null && !sunbird && !drawGrove && !duskVisible && !window && !drawRelay && !crossing && !guarding && age > .74f + shotFlight && charge <= 0f && activeGlows == 0) return;
             if (prism == null) prism = new LastLightPrism();
             prism.Begin(viewMotion,Time.time);
             if (drawRelay) DrawRelay(prism);
             if (window) DrawWindowMagic(prism);
             if (duskVisible) DrawDusk(prism);
+            if(sunbird && sunbird.gameObject.activeInHierarchy)sunbird.Paint(prism);
+            if(SeeingDawn)prism.SunReturn(DawnOrigin,DawnAge);
             if(drawGrove)
             {
                 foreach(var unit in driftPool)if(unit)unit.Draw(prism);

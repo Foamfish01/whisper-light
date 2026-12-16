@@ -7,7 +7,7 @@ namespace LastLight
     [DisallowMultipleComponent]
     public sealed partial class LastLightInterface : MonoBehaviour
     {
-        private enum Page { Play, Pause, Options, Backpack, Credits, Title, Slots, Craft, DeleteSlot, Routes, Senses, Atlas, Journal, Prologue }
+        private enum Page { Play, Pause, Options, Backpack, Credits, Title, Slots, Craft, DeleteSlot, Routes, Senses, Atlas, Journal, Growth, Prologue }
         private static readonly string[] IconNames = { "", "old-lantern", "hatchet", "hammer", "wood-pile", "stone-pile", "glow-shard", "campfire-kit", "hanging-lamp-kit", "beacon-kit" };
         private static readonly KeyCode[] NumberKeys = { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4,
             KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7, KeyCode.Alpha8 };
@@ -95,6 +95,7 @@ namespace LastLight
         internal void OpenStorage(LastLightInventory container, LastLightChest chest)
         {
             storage = container;
+            inventory.ShowStoredItems(true);
             storageChest = chest;
             if (!chest) { Show(Page.Backpack); return; }
             chest.Move(true);
@@ -120,6 +121,7 @@ namespace LastLight
                 if (storageChest) storageChest.Move(false);
                 storageChest = null;
                 storage = null;
+                inventory.ShowStoredItems(false);
             }
             focus = page == Page.Backpack ? inventory.Selected : 0;
             transferSource = -1;
@@ -155,6 +157,9 @@ namespace LastLight
             bool down=Input.GetAxisRaw("LLGestureY")<-.55f;
             bool openPad=down&&!downLatched;
             downLatched=down;
+            if(GrowthInput(down,openPad,Input.GetKeyDown(KeyCode.P),Time.unscaledTime))return true;
+            if(page==Page.Journal && Input.GetKeyDown(KeyCode.J))
+            { LastLightMenuButton.Sound(); CloseJournal(); return true; }
             if(page==Page.Atlas)
             {
                 if(openPad || Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.Escape) ||
@@ -163,7 +168,7 @@ namespace LastLight
                 else ChartInput(Input.GetKeyDown(KeyCode.JoystickButton0),taskTap ? (horizontal<0 ? -1 : 1) : 0);
                 return true;
             }
-            if((page==Page.Play && openPad) || ((page==Page.Play || page==Page.Pause) && Input.GetKeyDown(KeyCode.Tab)))
+            if((page==Page.Play || page==Page.Pause) && Input.GetKeyDown(KeyCode.Tab))
             { OpenChart(openPad);return true; }
             bool pausePad = Input.GetKeyDown(KeyCode.JoystickButton7);
             bool bagPad = Input.GetKeyDown(KeyCode.JoystickButton3);
@@ -192,8 +197,9 @@ namespace LastLight
                 if (main || taskTap || Input.GetKeyDown(KeyCode.J))
                 {
                     LastLightMenuButton.Sound();
-                    if(!main && !player.HasCommissionBook) { OpenJournal(true); return true; }
-                    player.SelectJourney(main ? -1 : 1);
+                    if(main) player.TrackMainJourney();
+                    else OpenJournal();
+                    return true;
                 }
                 for (int index = 0; index < NumberKeys.Length; index++)
                     if (Input.GetKeyDown(NumberKeys[index])) { gamepad = false; inventory.Select(index); }
@@ -309,10 +315,12 @@ namespace LastLight
             else if (page == Page.Options)
             {
                 focus = Mathf.Clamp(focus - delta.y, 0, OptionsBack);
-                if (focus == ResolutionRow && delta.x != 0) StepResolution(delta.x);
+                if (focus == SongRow && delta.x!=0) StepSong(delta.x);
+                else if (focus == ResolutionRow && delta.x != 0) StepResolution(delta.x);
                 else if (focus < Options.Labels.Length && delta.x != 0)
                     ChangeOption(focus, Options[focus] + Options.Step(focus) * delta.x);
             }
+            else if(page==Page.Growth)focus=Mathf.Clamp(focus-delta.y,0,3);
             else if (page == Page.Journal) MoveJournal(delta);
             else if (page == Page.Senses) focus=Mathf.Clamp(focus-delta.y,0,left.SenseButtons.Length-1);
             else if (page == Page.Pause) focus = Mathf.Clamp(focus - delta.y, 0, left.PauseButtons.Length - 1);
@@ -329,9 +337,10 @@ namespace LastLight
             focus = index;
             switch (page)
             {
+                case Page.Growth: Invest(index);return;
                 case Page.Journal: ChooseJournal(index); return;
                 case Page.Senses:
-                    if(index==0) { player.SelectJourney(-1); Show(Page.Play); }
+                    if(index==0) { player.TrackMainJourney(); Show(Page.Play); }
                     else if(index==1) { player.RecenterView(); Show(Page.Play); }
                     else if(index==2) { player.SetStereo(!player.stereo); UpdateLayout(); RefreshMenu(); }
                     else if(index==3)
@@ -346,7 +355,7 @@ namespace LastLight
                     if (index==9) { player.RecenterView(); Show(Page.Play); }
                     else if (index==3) { player.SaveProgress(true); RefreshMenu(); }
                     else if (index==5) OpenChart(gamepad);
-                    else if (index==6) OpenJournal(false);
+                    else if (index==6) OpenJournal();
                     else if (index==8) ReturnToTitle();
                     else
                     {
@@ -357,9 +366,9 @@ namespace LastLight
                     return;
                 case Page.Options:
                     if (index == OptionsBack) GoBack();
+                    else if (index == SongRow) StepSong(1);
                     else if (index == ResolutionRow) StepResolution(1);
-                    else if (index == LastLightOptions.CompassIndex) ChangeOption(index, Options.Compass ? 0f : 1f);
-                    else if (index == LastLightOptions.MotionBlurIndex) ChangeOption(index, Options.MotionBlur ? 0f : 1f);
+                    else if (LastLightOptions.IsToggle(index)) ChangeOption(index, 1f - Options[index]);
                     return;
                 case Page.Credits:
                     GoBack();
@@ -414,6 +423,7 @@ namespace LastLight
             focus = index;
             Options.Set(index, value);
             if (index == LastLightOptions.MotionBlurIndex) player.UpdateMotionBlur();
+            if (index == LastLightOptions.DebugIndex) player.SetDebugMode(Options[index] > 0f);
             UpdateLayout();
             saveOptions = true;
             RefreshMenu();

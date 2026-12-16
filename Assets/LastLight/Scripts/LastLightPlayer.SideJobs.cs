@@ -6,7 +6,7 @@ namespace LastLight
 {
     public sealed partial class LastLightPlayer
     {
-        private static readonly string[] JobNames = { "巡灯札记", "湖岸补给线", "两处驿火", "双驿折光", "潮声来信", "循光安家", "窗下的回信", "三盏窗灯", "石缝藏灯", "借火渡霜", "衔回朝阳", "风停在灯下" };
+        private static readonly string[] JobNames = { "巡灯札记", "湖岸补给线", "两处驿火", "双驿折光", "潮声来信", "循光安家", "窗下的回信", "三盏窗灯", "石缝藏灯", "借火渡霜", "衔回朝阳", "风停在灯下", "归途有灯", "雾里听钟", "青火守夜" };
         private static readonly int[] LogSites = { 0, 1, 2 };
         private readonly bool[] jobPaid = new bool[JobNames.Length];
         private bool radioRegistered;
@@ -73,18 +73,18 @@ namespace LastLight
 
         internal string PatrolObjectHint(LastLightObject target)
         {
-            if (target == patrolRadio)
+            if (target && target.kind==ObjectKind.PatrolRadio)
             {
                 if (!radioRegistered) return "领取山谷委托";
                 if (ReadyJob() >= 0) return "领取委托报酬";
-                return trackedJob >= 0 ? JobNames[trackedJob] + " · 切换追踪" : "选择委托";
+                return trackedJob >= 0 ? JobNames[trackedJob] + " · 任务簿" : "选择委托";
             }
             PatrolSite site = FindPatrol(target);
             if (site == null) return null;
             if (site.spirit)
             {
                 if (!site.Defeated) return site.spirit.Hint;
-                if (target==site.brazier) return target.completed ? null : DuskStep(site);
+                if (target==site.brazier) return target.completed ? (site.court!=null?WatchService(site):null) : DuskStep(site);
             }
             if (!site.Defeated) return site==BellCamp ? "蓄光打断窃光" : "雾中有守卫";
             if (IsWindowPatrol(site)) return site==BellCamp ? "取回钟舌和灯材" : "取回曲谱和灯材";
@@ -117,21 +117,46 @@ namespace LastLight
                     SetProgressNotice("背包空间不足");
                     return false;
                 }
-                jobPaid[ready] = true;
-                if (trackedJob == ready) { trackedJob = -1; followMain = true; }
                 LastLightSfx.Play("pickup", .61f);
                 SetProgressNotice(ready == WindowJob ? "收到了回信 · 篝火和辉光 ×2" : ready == LetterJob ? "三家回礼 · 挂灯和辉光 ×3" : ready == 4 ? "获得篝火" : ready == 0 ? "获得挂灯" : ready == 1 ? "获得远行补给" : ready == 3 ? "获得辉光 ×4" : "获得石灯塔");
-                RequestProgressSave();
+                SettleCommission(ready);
                 return true;
             }
-            CyclePatrolJob();
+            ui.OpenJournal();
             return true;
         }
 
-        internal void CyclePatrolJob()
+        private int PaidCommissions
         {
-            if (!radioRegistered) return;
-            SelectJourney(1);
+            get
+            {
+                int count=0;
+                foreach(bool paid in jobPaid)if(paid)count++;
+                return count;
+            }
+        }
+
+        // A radio hand-in is final. A ready objective (e.g. a removable lamp) can still change.
+        private void SettleCommission(int job)
+        {
+            jobPaid[job]=true;
+            if(trackedJob==job){trackedJob=-1;followMain=true;}
+            RequestProgressSave();
+            if(!FinaleReady || sunbird || Daybreak)return;
+            TrackMainJourney();
+            SummonSunbird();
+            SaveProgress();
+        }
+
+        private (string completed,string destination,Transform target,string landmark) RemainingCommissions()
+        {
+            string progress=$"山谷委托  {PaidCommissions}/{jobPaid.Length}";
+            if(patrolRadio && (!radioRegistered || ReadyJob()>=0))
+                return (progress,radioRegistered?"到巡灯电台领奖":"到巡灯电台登记",NearbyRadio(),"巡灯电台");
+            foreach(int job in WindowJobOrder)
+                if(GuideFor(job,out var next))
+                    return (progress,next.destination,next.target,next.landmark);
+            return (progress,"查看任务簿",patrolRadio?NearbyRadio():null,"巡灯电台");
         }
 
         private bool CanTrack(int job) => radioRegistered && CanQueue(job);
@@ -148,23 +173,9 @@ namespace LastLight
         }
 
         // A change of destination never forfeits the selected commission or its progress.
-        internal void SelectJourney(int direction)
+        internal void TrackMainJourney()
         {
-            if (direction < 0) followMain = true;
-            else if (followMain && CanTrack(trackedJob)) followMain = false;
-            else
-            {
-                followMain = true;
-                int start = Array.IndexOf(WindowJobOrder, trackedJob);
-                for (int i = 1; i <= WindowJobOrder.Length; i++)
-                {
-                    int candidate = WindowJobOrder[(start + i) % WindowJobOrder.Length];
-                    if (!CanTrack(candidate)) continue;
-                    trackedJob = candidate;
-                    followMain = false;
-                    break;
-                }
-            }
+            followMain = true;
             ui.FollowJourney();
             RequestProgressSave();
         }
@@ -195,7 +206,7 @@ namespace LastLight
         internal bool TrackJournal(int row)
         {
             if(row<0 || row>JournalCount) return false;
-            if(row==0) { SelectJourney(-1); return true; }
+            if(row==0) { TrackMainJourney(); return true; }
             int id=WindowJobOrder[row-1];
             if(!GuideFor(id,out _))return false;
             trackedJob=id;
@@ -254,7 +265,7 @@ namespace LastLight
             if (!CanQueue(job)) return false;
             if (!radioRegistered && !preview)
             {
-                guide=(JobNames[job],"去塔屋厨房登记",patrolRadio.transform,"巡灯电台");
+                guide=(JobNames[job],"到巡灯电台登记",NearbyRadio(),"巡灯电台");
                 return true;
             }
             string title = JobNames[job];
@@ -262,7 +273,7 @@ namespace LastLight
             if (job==LetterJob && !JobReady(job)) return GuideLetters(out guide);
             if (JobReady(job))
             {
-                guide = (title, "回瞭望塔领取报酬", patrolRadio.transform, "巡灯电台");
+                guide = (title, "到巡灯电台领奖", NearbyRadio(), "巡灯电台");
                 return true;
             }
 

@@ -32,11 +32,14 @@ namespace LastLight
                 case Page.Routes: return d.RouteButtons[focus];
                 case Page.Craft: return d.CraftButtons[focus];
                 case Page.Senses: return d.SenseButtons[focus];
+                case Page.Growth: return d.growth.buttons[focus];
                 case Page.Journal: return d.journal.rows[focus];
                 case Page.Pause: return d.PauseButtons[focus];
                 case Page.Options:
+                    if (focus == LastLightOptions.DebugIndex) return d.DebugToggle;
                     if (focus == LastLightOptions.CompassIndex) return d.CompassToggle;
                     if (focus == LastLightOptions.MotionBlurIndex) return d.MotionToggle;
+                    if (focus == SongRow) return d.NextSong;
                     if (focus == ResolutionRow) return d.Larger;
                     return focus == OptionsBack ? d.OptionRows[focus] : null;
                 case Page.Credits: return d.CreditsBack;

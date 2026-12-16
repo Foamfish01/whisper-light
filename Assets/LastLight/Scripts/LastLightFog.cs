@@ -37,6 +37,9 @@ namespace LastLight
 
             Vector3 eye = view.transform.position;
             Vector3 corner = view.ViewportToWorldPoint(new Vector3(0, 0, 1));
+            if(player.ClearSky>=.9999f) { Graphics.Blit(source,destination);return; }
+            material.SetFloat("_ClearSky",player.ClearSky);
+            material.SetVector("_SunNest",new Vector4(player.DawnOrigin.x,player.DawnOrigin.z,(player.Dueling || player.SeeingDawn)?1f:0f,player.DawnAge));
             material.SetVector("_Eye", eye);
             material.SetVector("_CameraRay", corner - eye);
             material.SetVector("_RayAcross", view.ViewportToWorldPoint(new Vector3(1, 0, 1)) - corner);

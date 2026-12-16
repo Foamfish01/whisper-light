@@ -7,7 +7,6 @@ namespace LastLight
         private const float WalkSpeed = 3f;
         private const float CrouchSpeed = 1.65f;
         private const float SprintSpeed = 5.1f;
-        private const float SprintDuration = 6f;
         private const float SprintRecovery = 12f;
         private const float JumpHeight = 1.20f;
         private const float RisingGravity = 2.95f;
@@ -29,15 +28,96 @@ namespace LastLight
         private float standingHeadY;
         private Vector3 standingCenter;
         private bool crouched;
-        private float sprintSeconds = SprintDuration;
-        internal float SprintStamina => sprintSeconds / SprintDuration;
+        private float sprintSeconds = 6f;
+        internal float SprintStamina => DebugMode ? 1f : sprintSeconds / SprintDuration;
+        internal bool DebugMode => Inventory.Unlimited;
+        internal bool Flying { get; private set; }
+        private const float FlightTapWindow = .32f;
+        private float lastFlightTap = float.NegativeInfinity;
+        private Vector3 flightVelocity;
+        private bool safeDescent, waitForJumpRelease;
+
+        internal void SetDebugMode(bool active)
+        {
+            if (active == DebugMode) return;
+            CancelLanternCharge();
+            Inventory.SetDebugPalette(active);
+            lastFlightTap = float.NegativeInfinity;
+            rechargeUntil = RechargePerSecond = 0f;
+            if (active)
+            {
+                hurtPulse = shakeAmount = 0f;
+                lightRecoveryAt = 0f;
+            }
+            else
+            {
+                EndLightPreview();
+                if (Flying) SetFlying(false);
+                else if (!controller.isGrounded) safeDescent = true;
+            }
+        }
+
+        private void ResetFlight()
+        {
+            Flying = safeDescent = waitForJumpRelease = false;
+            lastFlightTap = float.NegativeInfinity;
+            flightVelocity = Vector3.zero;
+        }
+
+        private void SetFlying(bool active)
+        {
+            Flying = active;
+            safeDescent = !active && !controller.isGrounded;
+            waitForJumpRelease = !active;
+            flightVelocity = Vector3.zero;
+            verticalSpeed = landingWeight = stepAmplitude = 0f;
+            trackingFall = jumpCanClimb = climbing = plungeSpent = plungeLanded = false;
+            CancelPlunge();
+        }
+
+        private void CheckFlightTap(float now)
+        {
+            if (now - lastFlightTap > FlightTapWindow)
+            {
+                lastFlightTap = now;
+                return;
+            }
+            lastFlightTap = float.NegativeInfinity;
+            SetFlying(!Flying);
+            LastLightSfx.Play(Flying ? "glade_note2" : "glade_note1", .31f);
+        }
+
+        private void MoveFlight(Vector3 horizontal, bool up, bool down, bool fast, float dt)
+        {
+            // Keep the eye level steady. Pitch never forces a climb or a dive.
+            float lift = (up ? 1f : 0f) - (down ? 1f : 0f);
+            var desired = horizontal * (fast ? 20f : 8f) + Vector3.up * lift * (fast ? 10f : 5f);
+            float blend = 1f - Mathf.Exp(-(desired.sqrMagnitude > .001f ? 14f : 25f) * dt);
+            flightVelocity = Vector3.Lerp(flightVelocity, desired, blend);
+            if (desired.sqrMagnitude < .001f && flightVelocity.sqrMagnitude < .0025f)
+                flightVelocity = Vector3.zero;
+            CollisionFlags hit = controller.Move(flightVelocity * dt);
+            if ((hit & CollisionFlags.Above) != 0 && flightVelocity.y > 0f ||
+                (hit & CollisionFlags.Below) != 0 && flightVelocity.y < 0f)
+                flightVelocity.y = 0f;
+            ApplyWalkingMotion(0f, dt);
+        }
 
         private void MovePlayer(Vector2 move, bool jumpPressed, bool jumpHeld, bool crouchHeld, bool sprintHeld, float dt)
         {
             if (dt <= 0f) return;
-            bool canSprint = sprintSeconds > 0f;
-            float change = sprintHeld ? dt : dt * (SprintDuration / SprintRecovery);
-            sprintSeconds = Mathf.MoveTowards(sprintSeconds, sprintHeld ? 0f : SprintDuration, change);
+            if (DebugMode && jumpPressed) CheckFlightTap(Time.unscaledTime);
+            if (waitForJumpRelease)
+            {
+                waitForJumpRelease = jumpHeld;
+                jumpPressed = jumpHeld = false;
+            }
+            bool canSprint = DebugMode || sprintSeconds > 0f;
+            if (!DebugMode)
+            {
+                float change = sprintHeld ? dt : dt * (SprintDuration / SprintRecovery);
+                sprintSeconds = Mathf.MoveTowards(sprintSeconds, sprintHeld ? 0f : SprintDuration, change);
+            }
             if (climbing)
             {
                 trackingFall = false;
@@ -47,7 +127,7 @@ namespace LastLight
                 return;
             }
 
-            UpdateCrouch(crouchHeld, dt);
+            UpdateCrouch(!Flying && crouchHeld, dt);
             float moveSpeed = WalkSpeed;
             if (crouched) moveSpeed = CrouchSpeed;
             else if (sprintHeld && canSprint) moveSpeed = SprintSpeed;
@@ -64,7 +144,14 @@ namespace LastLight
             }
             else lastHeadMoveForward = forward;
 
+            if (Flying)
+            {
+                MoveFlight(right * move.x + forward * move.y, jumpHeld, crouchHeld, sprintHeld, dt);
+                return;
+            }
+
             bool grounded = controller.isGrounded;
+            if (grounded) safeDescent = false;
             bool launch = grounded && !crouched && (jumpPressed || jumpHeld);
             if (launch)
             {
@@ -98,6 +185,11 @@ namespace LastLight
                 float gravity = Physics.gravity.y * (verticalSpeed > 0f ? RisingGravity : FallingGravity);
                 velocity.y += gravity * dt * 0.5f;
                 verticalSpeed += gravity * dt;
+                if (safeDescent)
+                {
+                    verticalSpeed = Mathf.Max(-8f, verticalSpeed);
+                    velocity.y = Mathf.Max(-8f, velocity.y);
+                }
             }
             Vector3 before = transform.position;
             CollisionFlags collisions = controller.Move(velocity * dt);
@@ -133,6 +225,7 @@ namespace LastLight
                 PlayFootfall(Mathf.Lerp(.29f, .75f, Mathf.InverseLerp(.26f, 2f, drop)));
                 if (drop > 1.18f) LastLightSfx.Play("land_body", .38f);
             }
+            if (safeDescent) { safeDescent = false; return; }
             float excess = drop - SafeFallDistance;
             if (excess > .01f) ApplyDamage(excess * FallDamagePerMeter);
         }

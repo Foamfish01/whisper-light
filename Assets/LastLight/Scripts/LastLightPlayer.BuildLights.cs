@@ -36,6 +36,7 @@ namespace LastLight
             public Supply item;
             public Vector3 position, normal;
             public bool bound;
+            public bool fromPalette;
         }
 
         private sealed class BuiltLight
@@ -48,7 +49,7 @@ namespace LastLight
         private Material builtHangingMaterial;
         private Texture2D builtLightMap;
         private byte[] builtLightPixels;
-        internal Texture2D BuiltLightMap => builtLights.Count > 0 || LitHomes>0 || warmWicks>0 || windowSolved ? builtLightMap : null;
+        internal Texture2D BuiltLightMap => builtLightMap;
         internal bool GlowCraftUnlocked => forestWard && forestWard.completed;
         internal string LampCarryHint => IsLampKit(Inventory.MainHand)
             ? LampRecipes[(int)Inventory.MainHand - (int)Supply.CampfireKit].label : null;
@@ -61,7 +62,13 @@ namespace LastLight
             if (!node || !node.isActiveAndEnabled) return false;
             bool Near(LastLightObject fixture) => fixture && fixture.isActiveAndEnabled &&
                 (fixture.transform.position-transform.position).sqrMagnitude <= 5f*5f;
-            if (node==homeBed) return Near(homeBed);
+            if (node.kind==ObjectKind.Bed) return Near(node);
+            if(node.kind==ObjectKind.PatrolBrazier)
+            {
+                var site=FindPatrol(node);
+                return site?.court!=null && DuskComplete(WatchJob(site)) &&
+                    (Near(site.brazier) || Near(site.court.desk));
+            }
             foreach(var h in havens)
                 if (h.Lit && h.seat==node) return Near(h.seat) || Near(h.fire);
             return false;
@@ -93,13 +100,14 @@ namespace LastLight
             }
             if (nearest.collider && nearest.collider.GetComponentInParent<LastLightObject>()) return false;
 
-            if (builtLights.Count >= BuildLimit) { SetProgressNotice("已达 64 盏，可回收旧灯"); return true; }
+            if (!DebugMode && builtLights.Count >= BuildLimit) { SetProgressNotice("已达 64 盏，可回收旧灯"); return true; }
             if (!TryResolveLampSite(item, nearest, out var site))
             {
                 SetProgressNotice(item == Supply.HangingLampKit ? "对准树干或岩壁挂灯" : "对准平坦空地放置");
                 return true;
             }
 
+            site.fromPalette = DebugMode;
             if (SpawnBuiltLight(site) && Inventory.ConsumeSelected(item))
             {
                 RebuildLightMap();
@@ -159,7 +167,7 @@ namespace LastLight
             int index = builtLights.FindIndex(light => light.root == target.gameObject);
             if (index < 0) return false;
             var light = builtLights[index];
-            if (!Inventory.TryAdd(light.state.item, 1)) { SetProgressNotice("背包已满"); return false; }
+            if (!light.state.fromPalette && !Inventory.TryAdd(light.state.item, 1)) { SetProgressNotice("背包已满"); return false; }
             if (boundLight == target) boundLight = null;
             builtLights.RemoveAt(index);
             LastLightSfx.PlayAt(light.state.item == Supply.HangingLampKit ? "latch" : "fire_quench",
@@ -250,6 +258,33 @@ namespace LastLight
             return true;
         }
 
+        // The save format accepts 64 lights. Additional debugging placements are preview-only.
+        private BuiltLightState[] CaptureBuiltLights()
+        {
+            var saved = new BuiltLightState[Mathf.Min(BuildLimit, builtLights.Count)];
+            for (int i = 0; i < saved.Length; i++)
+            {
+                var lamp = builtLights[i];
+                saved[i] = lamp.state;
+                saved[i].bound = boundLight && lamp.root == boundLight.gameObject;
+            }
+            return saved;
+        }
+
+        private void EndLightPreview()
+        {
+            if (builtLights.Count <= BuildLimit) return;
+            for (int i = builtLights.Count - 1; i >= BuildLimit; --i)
+            {
+                var root = builtLights[i].root;
+                if (boundLight && boundLight.gameObject == root) boundLight = null;
+                root.SetActive(false);
+                Destroy(root);
+                builtLights.RemoveAt(i);
+            }
+            RebuildLightMap();
+        }
+
         private static bool ValidBuiltLights(BuiltLightState[] saved)
         {
             if (saved == null) return true;
@@ -265,14 +300,13 @@ namespace LastLight
 
         private void RestoreBuiltLights(BuiltLightState[] saved)
         {
-            if (saved == null) return;
-            foreach (var light in saved) SpawnBuiltLight(light);
+            if (saved != null) foreach (var light in saved) SpawnBuiltLight(light);
             RebuildLightMap();
         }
 
         private void RebuildLightMap()
         {
-            if (builtLights.Count == 0 && LitHomes==0 && warmWicks==0 && !windowSolved) return;
+            if (!builtLightMap && builtLights.Count==0 && LitHomes==0 && warmWicks==0 && !windowSolved && !System.Array.Exists(posts,s=>s.visited)) return;
             var terrain = Terrain.activeTerrain;
             if (!terrain) return;
             if (!builtLightMap)
@@ -291,6 +325,7 @@ namespace LastLight
             float dx = size.x / LightMapSize, dz = size.z / LightMapSize;
             foreach (var light in builtLights)
                 Paint(light.state.position,LampRecipes[(int)light.state.item - (int)Supply.CampfireKit].radius);
+            foreach(var s in posts)if(s.visited)Paint(s.at,23f);
             foreach (var h in havens) if(h.Lit) Paint(h.at,22f);
             foreach(var w in wicks) if(w!=transferring && w.node && w.node.completed) Paint(w.node.transform.position,13f);
             if (windowSolved && windowDesk && windowClock)

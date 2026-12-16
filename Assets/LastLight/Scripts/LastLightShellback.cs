@@ -29,14 +29,15 @@ namespace LastLight
 
         internal bool Defeated { get; private set; }
         internal float CurrentHealth => Mathf.Max(health,0f);
-        internal float FullHealth => Variant > 0 ? 68f : 48f;
+        private float distanceRank;
+        internal float FullHealth => Mathf.Round((Variant > 0 ? 122f : 96f)*(1f+1.05f*distanceRank));
         internal float DefeatedAt { get; private set; }
 
         internal bool Initialize(LastLightPlayer owner, Terrain ground, GameObject prefab, AnimationClip idle,
             AnimationClip run, AnimationClip jump, int variant)
         {
             if (!prefab || !idle || !run || !jump) return false;
-            player = owner;
+            player = owner; distanceRank=owner.DistanceRank(transform.position);
             terrain = ground;
             home = transform.position;
             Variant = variant;
@@ -98,7 +99,7 @@ namespace LastLight
             reaction?.ResetPose();
             hitVelocity = Vector3.zero;
             if (Defeated) return;
-            health = Variant > 0 ? 68f : 48f;
+            health = FullHealth;
             state = Pace.Idle;
             cooldown = stateAt = guideUntil = 0f;
             body.localPosition = Vector3.zero;
@@ -184,7 +185,7 @@ namespace LastLight
                         Clear(player.EncounterTarget))
                     {
                         dealt = true;
-                        player.TakeDamage(Variant > 0 ? 18f : 14f);
+                        player.TakeDamage((Variant > 0 ? 18f : 14f)*(1f+.48f*distanceRank));
                     }
                     if (leap < 1f) return;
                     body.localPosition = Vector3.zero;

@@ -54,7 +54,8 @@ namespace LastLight
 
         private void OnEnable()
         {
-            if (TryGetComponent<LastLightWisp>(out var mist)) hostile = () => mist && !mist.Defeated;
+            if (TryGetComponent<LastLightSunbird>(out var phoenix)) hostile=()=>phoenix && phoenix.Fighting;
+            else if (TryGetComponent<LastLightWisp>(out var mist)) hostile = () => mist && !mist.Defeated;
             else if (TryGetComponent<LastLightDrift>(out var drift)) hostile = () => drift && drift.Alive;
             else if (TryGetComponent<LastLightShellback>(out var shell)) hostile = () => shell && !shell.Defeated;
             else if (TryGetComponent<LastLightDuskGuardian>(out var dusk)) hostile = () => dusk && !dusk.Defeated && !dusk.Restored;

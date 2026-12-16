@@ -345,7 +345,12 @@ namespace LastLight
 
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused) CancelLanternCharge();
+            if (!focused)
+            {
+                lastFlightTap = float.NegativeInfinity;
+                flightVelocity = Vector3.zero;
+                CancelLanternCharge();
+            }
         }
 
         private void PollGesture()

@@ -8,7 +8,7 @@ namespace LastLight
 {
     public sealed partial class LastLightPlayer
     {
-        private const int ProgressVersion = 2;
+        private const int ProgressVersion = 3;
         internal const int ProgressSlots = 5;
         private const string BedCheckpoint = "lookout.bed";
         private const string WispId = "forest.wisp";
@@ -32,6 +32,7 @@ namespace LastLight
             public int version;
             public string checkpoint;
             public int charts;
+            public Vector2[] chartOrigins;
             public string grove;
             public Vector2 mapMark;
             public string markName;
@@ -39,6 +40,8 @@ namespace LastLight
             public int selected;
             // Old saves default to zero and retain the original mail.* fallback.
             public int commission, lightScars;
+            public int heartRank,lightRank,strideRank;
+            public bool daybreak;
             public bool mainRoute, deferPin;
             public LastLightInventory.Slot[] pack;
             public LastLightInventory.Slot[] storage;
@@ -188,14 +191,19 @@ namespace LastLight
             RestoreGrove(data.grove);
             RestoreBuiltLights(data.lights);
             RestoreBinding(data.haven);
+            Daybreak=data.daybreak && restedAfterTowers;
             RestoreAtlas(data);
             if (data.commission > 0) trackedJob = CanQueue(data.commission-1) ? data.commission-1 : -1;
             followMain = data.mainRoute;
             ui.DeferPin = data.deferPin && HasAtlasMark;
+            ranks[0]=Mathf.Clamp(data.heartRank,0,GlowPrices.Length);
+            ranks[1]=Mathf.Clamp(data.lightRank,0,GlowPrices.Length);
+            ranks[2]=Mathf.Clamp(data.strideRank,0,GlowPrices.Length);
             lightScars = Mathf.Clamp(data.lightScars, 0, MaxScars);
             savedPackVersion = Inventory.Version;
             savedStorageVersion = towerStorage.Version;
             Respawn();
+            if(Daybreak)RestoreDay();else if(FinaleReady)SummonSunbird();
             return true;
         }
 
@@ -265,6 +273,7 @@ namespace LastLight
             if (trailSupply && world.ContainsKey(SupplyLampId)) IgniteTrailSupply(true);
             if (pierDeck && world.ContainsKey(PierId)) RestoreShorePier();
             restedAfterTowers = BothTowersLit && world.ContainsKey(TowerRestId);
+            foreach(var s in posts) s.visited=s.bed && world.ContainsKey(s.id);
             RestorePatrolProgress(world);
             RestoreWindowPost(world);
             foreach(var w in wicks) if(w.node && world.ContainsKey("wick."+w.id)) Kindle(w.node,true);
@@ -302,6 +311,7 @@ namespace LastLight
             Record(TowerRestId, restedAfterTowers);
             Record(AnglerId, shoreAngler && shoreAngler.Defeated);
             Record(AnglerRewardId, shoreAngler && shoreAngler.RewardClaimed);
+            foreach(var s in posts)Record(s.id,s.visited);
             CapturePatrolProgress(Record);
             CaptureWindowPost(Record);
             foreach(var w in wicks) Record("wick."+w.id,w.node && w.node.completed);
@@ -322,19 +332,15 @@ namespace LastLight
                 grove = groveClear.Count==0?null:Convert.ToBase64String(groveMask),
                 checkpoint = BedCheckpoint,
                 haven = BoundKey(),
-                charts = AtlasLevel, mapMark = AtlasMark, markName = AtlasMarkName,
+                charts = AtlasLevel, chartOrigins = chartOrigins, mapMark = AtlasMark, markName = AtlasMarkName,
                 pack = Inventory.CaptureSlots(),
                 storage = towerStorage.CaptureSlots(),
-                selected = Inventory.Selected,
+                selected = Inventory.SavedSelection,
                 commission = trackedJob+1, mainRoute = followMain, deferPin = ui.DeferPin,
                 lightScars = lightScars,
+                daybreak=Daybreak,heartRank=ranks[0],lightRank=ranks[1],strideRank=ranks[2],
                 world = world.ToArray(),
-                lights = builtLights.ConvertAll(light =>
-                {
-                    var state=light.state;
-                    state.bound=boundLight && light.root==boundLight.gameObject;
-                    return state;
-                }).ToArray()
+                lights = CaptureBuiltLights()
             };
         }
 

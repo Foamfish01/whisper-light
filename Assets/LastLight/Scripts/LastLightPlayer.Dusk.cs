@@ -6,7 +6,7 @@ namespace LastLight
     {
         // Each pair may be finished in either order. Identifiers for previously shipped jobs stay unchanged.
         private const int FirstDusk=27;
-        private static readonly int[][] DuskTrails={new[]{27,28},new[]{29,30},new[]{31},new[]{32}};
+        private static readonly int[][] DuskTrails={new[]{27,28},new[]{29,30},new[]{31},new[]{32},new[]{39,40},new[]{41,42},new[]{43,44}};
         private bool duskVisible;
 
         private void TickDusk()
@@ -18,7 +18,7 @@ namespace LastLight
                 if(!site.spirit)continue;
                 float sq=(site.center-transform.position).sqrMagnitude;
                 site.spirit.Near(sq<(site.spirit.AwakeNearby?48*48:41*41));
-                duskVisible|=sq<29*29 && (site.spirit.AwakeNearby || site.brazier && !site.brazier.completed);
+                duskVisible|=sq<29*29 && (site.spirit.AwakeNearby || site.brazier && !site.brazier.completed || site.court!=null && Time.time-site.court.ignited<2.3f);
             }
         }
 
@@ -29,6 +29,20 @@ namespace LastLight
                 var site=patrols[i];
                 if(!site.spirit || (site.center-transform.position).sqrMagnitude>29*29)continue;
                 site.spirit.Draw(fx);
+                if(site.court!=null && site.brazier && site.brazier.completed)
+                {
+                    var c=site.court;
+                    float age=Time.time-c.ignited;
+                    if(age<2.3f)
+                    {
+                        var tip=c.pool.transform.position;
+                        fx.PostFlight(site.brazier.beacon.transform.position,tip,Mathf.Clamp01((age-.2f)/1.16f),false);
+                        if(age>1f)fx.PostChord(tip,WatchGold,Mathf.Clamp01((age-1f)/1.3f),false);
+                        if(age>1.12f && c.desk && DuskComplete(WatchJob(site)))
+                            fx.PostFlight(tip,c.desk.transform.position+Vector3.up,Mathf.Clamp01((age-1.12f)/1.14f),false);
+                    }
+                    continue;
+                }
                 if(!site.claimed || !site.brazier || site.brazier.completed)continue;
                 Vector3 from=site.chest.transform.position+Vector3.up*.84f;
                 Vector3 to=site.brazier.beacon.transform.position;
@@ -110,6 +124,8 @@ namespace LastLight
 
         private void ReleaseDusk(PatrolSite site,bool restored)
         {
+            KindleCourt(site,restored);
+            WarmMill(site,restored);
             bool wing=site.species==DuskKind.Dawn || site.species==DuskKind.Wind;
             if(wing)site.spirit.Release();
             if(restored)return;
@@ -123,16 +139,16 @@ namespace LastLight
         private bool PayDusk(int job)
         {
             if(!JobReady(job))return false;
-            Supply gift=job==8?Supply.HangingLampKit:job==9?Supply.CampfireKit:Supply.Empty;
-            int shards=job==8||job==9?2:3;
+            Supply gift=job>=12 ? (job==12 ? Supply.HangingLampKit : job==13 ? Supply.CampfireKit : Supply.BeaconKit)
+                : job==8?Supply.HangingLampKit:job==9?Supply.CampfireKit:Supply.Empty;
+            int shards=job>=12?4:job==8||job==9?2:3;
             if(!Inventory.TryAddPatrolReward(0,0,shards,gift)){SetProgressNotice("背包空间不足");return false;}
-            jobPaid[job]=true;
-            if(trackedJob==job){trackedJob=-1;followMain=true;}
-            string giftName=job==8?"挂灯":job==9?"篝火":job==10?"余温 · 暖灯回能加快":"风息 · 余辉可以回能";
+            string giftName=job>=12 ? (job==12?"挂灯":job==13?"篝火":"石灯塔")
+                : job==8?"挂灯":job==9?"篝火":job==10?"余温 · 暖灯回能加快":"风息 · 余辉可以回能";
             SetProgressNotice(giftName+" · 辉光 ×"+shards);
             LastLightSfx.Play("glade_note1",.56f);
             LastLightSfx.PlayAfter("glade_note2",.17f,.48f);
-            RequestProgressSave();
+            SettleCommission(job);
             return true;
         }
     }

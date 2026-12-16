@@ -110,3 +110,24 @@ https://opengameart.org/content/park-ambiences
 
 山谷配乐 / Christina Kuong
 Forest Mixtape · Scarlet Lounge (Night) · Solemn Mixtape · Tranquility Mixtape
+
+山谷远行 · 建筑
+鹿角树屋 / Abandoned Treehouse — ysimo
+https://sketchfab.com/3d-models/abandoned-treehouse-d18dfdbd4fad4e6ba1c55e085b935e7c
+雾钟堂 / Mossy Shrine Tower — zorinda
+https://sketchfab.com/3d-models/mossy-shrine-tower-357a2c08457147e4abf842abbe25b1a3
+苍晶塔 / High-Poly Fantasy Tower — achrefrhm9
+https://sketchfab.com/3d-models/high-poly-fantasy-tower-7e38bffe110c4d478ecb9893ae647df6
+守夜石门 / Modular Ancient Stone Archway - PBR Game Ready — hardframe3d
+https://sketchfab.com/3d-models/modular-ancient-stone-archway-pbr-game-ready-052a392328b0451db4eaa257aeea969c
+苔灯木舍 / dilapidated mossy treehouse — cipriancristian
+https://sketchfab.com/3d-models/dilapidated-mossy-treehouse-0d2ef817f1654090a18a01674fa1cebc
+落星回廊 / Temple Ruins Environment — 11.10melons
+https://sketchfab.com/3d-models/temple-ruins-environment-6c2342731513453fbd6cd90dae021a29
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+从本地素材库提取网格与贴图，按原材质分组，转换坐标和 UV，调整朝向、比例、碰撞与夜间照明。回廊沿用游戏地形，省去原演示草地。
+
+白昼天空 / Kloofendal 48d Partly Cloudy (Pure Sky) — Greg Zaal（摄影），Jarod Guest（纯天空处理）
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+CC0 · https://polyhaven.com/license
+4K Radiance HDR 原图作为全景天空，运行时调整光向、云层亮度与色调。

@@ -42,7 +42,8 @@ namespace LastLight
                 voice.maxDistance = AudibleRadius;
                 voice.dopplerLevel = 0f;
             }
-            voice.volume = Mathf.Lerp(.32f, .57f, Mathf.InverseLerp(.5f, 2.2f, flame.intensity));
+            float flicker = Mathf.PerlinNoise(transform.position.x,Time.unscaledTime*.71f);
+            voice.volume = Mathf.Lerp(.36f,.64f,Mathf.InverseLerp(.5f,2.2f,flame.intensity)) * (.88f+.19f*flicker);
             if (!voice.isPlaying)
             {
                 voice.time = Random.Range(0f, voice.clip.length);

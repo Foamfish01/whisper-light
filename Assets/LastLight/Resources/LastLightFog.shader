@@ -249,6 +249,7 @@ Shader "Hidden/LastLight/Fog"
             sampler2D _AirTex;
             float4 _AirSize;
             float _ClearSky;
+            float4 _SunNest;
 
             float4 airFragment(FogVertex i) : SV_Target
             {
@@ -280,7 +281,12 @@ Shader "Hidden/LastLight/Fog"
                 [loop]
                 for (int patrol = 0; patrol < 4; patrol++)
                     air += volumeDepth(direction, distanceToSurface, _PatrolVolumes[patrol], _PatrolStrengths[patrol] * .84);
-                return float4(min(air, 64.0) * (1 - _ClearSky), distanceToSurface);
+                // A moving front leaves the foreground first while the far canopy stays in silhouette.
+                float local=length((_Eye+direction*min(distanceToSurface,19)).xz-_SunNest.xy);
+                float arena=1-.88*_SunNest.z*(1-smoothstep(15,30,local));
+                float radius=max(_SunNest.w,0)*max(_SunNest.w,0)*2.8;
+                float wave=arena*(_SunNest.w>0 ? 1-.89*smoothstep(0,14,radius-min(distanceToSurface,165)) : 1);
+                return float4(min(air,64.0)*wave*(1-_ClearSky),distanceToSurface);
             }
 
             // Keep the full-resolution scene. Reject fog samples across a depth discontinuity.
@@ -342,6 +348,13 @@ Shader "Hidden/LastLight/Fog"
                         float glow = (core * .58 + halo * .093) * _AnglerLure.w * (1 - smoothstep(7, 18, entry));
                         result += half3(1, .67, .30) * glow;
                     }
+                }
+                if (_SunNest.w>0){
+                    float dist=min(sceneDistance,165);
+                    float front=_SunNest.w*_SunNest.w*2.8;
+                    float aura=exp2(-abs(front-dist)*.19)*smoothstep(.8,2,_SunNest.w);
+                    result+=half3(.36,.16,.038)*aura*(1-sky);
+                    result=lerp(result,tex2D(_MainTex,i.colorUV).rgb,smoothstep(.32,1,_ClearSky));
                 }
                 return half4(result, color.a);
             }

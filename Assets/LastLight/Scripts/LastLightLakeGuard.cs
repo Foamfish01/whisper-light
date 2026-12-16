@@ -22,12 +22,13 @@ namespace LastLight
 
         internal bool Defeated { get; private set; }
         internal float CurrentHealth => Mathf.Max(health,0f);
-        internal float FullHealth => 120f;
+        private float distanceRank;
+        internal float FullHealth => Mathf.Round((270f)*(1f+.92f*distanceRank));
         internal bool Vulnerable => state == State.Vulnerable || Time.time < exposedUntil;
 
         internal void Initialize(LastLightPlayer owner, Terrain ground)
         {
-            player = owner;
+            player = owner; distanceRank=owner.DistanceRank(transform.position);
             Transform model = transform.GetChild(0);
             visual = new GameObject("守卫动作枢轴").transform;
             visual.SetParent(transform, false);
@@ -55,7 +56,7 @@ namespace LastLight
             reaction?.ResetPose();
             if (Defeated) return;
             state = State.Dormant;
-            health = 120f;
+            health = FullHealth;
             exposedUntil = waveRadius = 0f;
             ring.Hide();
             glow.enabled = false;
@@ -135,7 +136,7 @@ namespace LastLight
             {
                 handledWave = true;
                 if (player.NearWaveSurface(out Vector3 floor) && !Blocked(floor + Vector3.up * .55f))
-                    player.TakeDamage(28f);
+                    player.TakeDamage((28f)*(1f+.48f*distanceRank));
                 if (state == State.Dormant) return;
             }
 

@@ -12,12 +12,13 @@ namespace LastLight
         private bool spent;
         internal bool Defeated { get; private set; }
         internal float CurrentHealth => Mathf.Max(health,0f);
-        internal float FullHealth => 52f;
+        private float distanceRank;
+        internal float FullHealth => Mathf.Round((105f)*(1f+1.05f*distanceRank));
         internal float DefeatedAt { get; private set; }
 
         internal bool Initialize(LastLightPlayer owner, Terrain ground)
         {
-            player = owner;
+            player = owner; distanceRank=owner.DistanceRank(transform.position);
             transform.position += Vector3.up*1.38f;
             home = transform.position;
             body = gameObject.AddComponent<LastLightWildRig>();
@@ -34,7 +35,7 @@ namespace LastLight
         internal void ResetFight()
         {
             if (Defeated) return;
-            health = 52f;
+            health = FullHealth;
             warning = ripple = flash = 0f;
             next = Time.time + 1f;
             transform.position = home;
@@ -89,7 +90,7 @@ namespace LastLight
                 spent = true;
                 float ground = LastLightPlayer.ForestGround(Terrain.activeTerrain,player.transform.position).y;
                 if (Mathf.Abs(offset.y) < 2.6f && player.transform.position.y-ground < .48f && InSight(eye))
-                    player.TakeDamage(14f);
+                    player.TakeDamage((14f)*(1f+.48f*distanceRank));
             }
             if (r >= 8f) { ring.Hide(); ripple = 0; next = now+2.35f; }
         }

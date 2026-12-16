@@ -102,7 +102,7 @@ namespace LastLight
             }
             if (!playing || combat || cover < .55f || now < nextCall || !call) return;
 
-            nextCall = now + Random.Range(11f, 25f);
+            nextCall = now + Random.Range(9f, 20f);
             Vector2 direction = Random.insideUnitCircle.normalized;
             Vector3 point = listener + new Vector3(direction.x, 0f, direction.y) * Random.Range(7f, 15f);
             if (terrain) point.y = terrain.SampleHeight(point) + terrain.transform.position.y + Random.Range(3f, 5f);
@@ -138,7 +138,7 @@ namespace LastLight
             if (playing && !combat && gust.clip && windExposure > .4f && now >= nextWind)
             {
                 gustStart = now;
-                gustDuration = Random.Range(8f, 14f);
+                gustDuration = Random.Range(7.5f, 12f);
                 nextWind = now + gustDuration + Random.Range(9f, 22f);
                 windPosition = listener + new Vector3(Random.value > .5f ? 8f : -8f, 5f, Random.Range(-5f, 5f));
                 Excerpt(gust, windPosition, gustDuration);
