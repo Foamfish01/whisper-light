@@ -46,3 +46,10 @@ camera_choice.txt
 *.key
 *.crt
 *.dmp
+
+# Publish only the player manual and its illustrations.
+/Docs/*
+!/Docs/游戏说明书.md
+!/Docs/Images/
+/Docs/Images/*
+!/Docs/Images/*.png
